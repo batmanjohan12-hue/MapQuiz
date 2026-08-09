@@ -158,12 +158,12 @@ function actualizarProgresoRegiones() {
   if (!container) return;
 
   const regiones = [
-    { id: 'america_norte', emoji: '🌎', label: 'América del Norte' },
-    { id: 'america_sur',   emoji: '🌎', label: 'América del Sur'   },
-    { id: 'europa',        emoji: '🌍', label: 'Europa'            },
-    { id: 'asia',          emoji: '🌏', label: 'Asia'              },
-    { id: 'africa',        emoji: '🌍', label: 'África'            },
-    { id: 'oceania',       emoji: '🌏', label: 'Oceanía'           },
+    { id: 'america_norte', emoji: '🌎', label: tRegion('america_norte') },
+    { id: 'america_sur',   emoji: '🌎', label: tRegion('america_sur')   },
+    { id: 'europa',        emoji: '🌍', label: tRegion('europa')        },
+    { id: 'asia',          emoji: '🌏', label: tRegion('asia')          },
+    { id: 'africa',        emoji: '🌍', label: tRegion('africa')        },
+    { id: 'oceania',       emoji: '🌏', label: tRegion('oceania')       },
   ];
 
   container.innerHTML = '';
@@ -329,7 +329,7 @@ function inicializarMenuListeners() {
         formatoSeleccionado = pill.dataset.formato;
         const paises = getPaisesPorRegion(regionSeleccionada);
         if (paises.length < 4) {
-          mostrarToast('No hay suficientes países en esta región', 'wrong', 2500);
+          mostrarToast(t('toast_no_paises'), 'wrong', 2500);
           return;
         }
         card.querySelectorAll('.formato-pill').forEach(p => p.classList.remove('active'));
@@ -344,7 +344,7 @@ function inicializarMenuListeners() {
       const region = pill.dataset.region;
       const count  = getPaisesPorRegion(region).length;
       if (count < 4) {
-        mostrarToast(`¡Solo hay ${count} países en esa región!`, 'wrong', 2000);
+        mostrarToast(t('toast_pocos').replace('{n}', count), 'wrong', 2000);
         return;
       }
       document.querySelectorAll('.region-pill').forEach(p => p.classList.remove('selected'));
@@ -536,11 +536,11 @@ function procesarRespuesta(opcion, btnClicado) {
   // Toast de feedback + sonido
   if (correcto) {
     playSound('correct');
-    mostrarToast('¡Correcto! +' + resultado.puntos, 'correct', 900);
+    mostrarToast(t('toast_correct_pts').replace('{pts}', resultado.puntos), 'correct', 900);
     mostrarPuntosFlotantes(resultado.puntos, btnClicado);
   } else {
     playSound('wrong');
-    mostrarToast('Incorrecto 💔', 'wrong', 900);
+    mostrarToast(t('toasts_wrong') + ' 💔', 'wrong', 900);
   }
 
   // Actualizar HUD
@@ -694,15 +694,15 @@ function mostrarResultados() {
   // Emoji de resultado
   let emoji, titulo, sub;
   const pct = r.porcentaje;
-  if (pct === 100) { emoji='🏆'; titulo='¡Perfecto!';      sub='¡Lo has clavado todo! Eres un experto.'; }
-  else if (pct >= 80) { emoji='🌟'; titulo='¡Excelente!';  sub='¡Gran conocimiento geográfico!'; }
-  else if (pct >= 60) { emoji='👏'; titulo='¡Bien hecho!'; sub='¡Eso estuvo bastante bien!'; }
-  else if (pct >= 40) { emoji='🙂'; titulo='Puedes mejorar'; sub='¡Sigue practicando y lo lograrás!'; }
-  else               { emoji='😅'; titulo='¡A estudiar!';  sub='¡La próxima vez mejor!'; }
+  if (pct === 100) { emoji='🏆'; titulo=t('res_perfecto');  sub=t('res_perfecto_sub'); }
+  else if (pct >= 80) { emoji='🌟'; titulo=t('res_excelente'); sub=t('res_excelente_sub'); }
+  else if (pct >= 60) { emoji='👏'; titulo=t('res_bien');      sub=t('res_bien_sub'); }
+  else if (pct >= 40) { emoji='🙂'; titulo=t('res_mejorar');   sub=t('res_mejorar_sub'); }
+  else               { emoji='😅'; titulo=t('res_estudiar');  sub=t('res_estudiar_sub'); }
 
   // Si se quedó sin vidas
   if (r.formato !== 'contrareloj' && r.vidas <= 0 && r.aciertos < r.total) {
-    emoji = '💔'; titulo = 'Sin vidas'; sub = '¡Sin vidas, pero fue emocionante!';
+    emoji = '💔'; titulo = t('res_sin_vidas'); sub = t('res_sin_vidas_sub');
   }
 
   $('res-emoji').textContent  = emoji;
@@ -792,11 +792,11 @@ function mostrarResultadosConResumen(r) {
   const mejorPuntajePrevio = statsPrevia.mejorPuntaje;
   const pct = r.porcentaje;
   let emoji, titulo, sub;
-  if (pct === 100)      { emoji='🏆'; titulo='¡Perfecto!';       sub='¡Reconociste todos los idiomas!'; }
-  else if (pct >= 80)   { emoji='🌟'; titulo='¡Excelente!';      sub='¡Oído y vista de lingüista!'; }
-  else if (pct >= 60)   { emoji='👏'; titulo='¡Bien hecho!';     sub='¡Buen trabajo con los idiomas!'; }
-  else if (pct >= 40)   { emoji='🙂'; titulo='Puedes mejorar';   sub='¡Sigue escuchando idiomas!'; }
-  else                  { emoji='😅'; titulo='¡A practicar!';    sub='¡Los idiomas son difíciles, no te rindas!'; }
+  if (pct === 100)      { emoji='🏆'; titulo=t('res_perfecto');       sub=t('res_id_perfecto_sub'); }
+  else if (pct >= 80)   { emoji='🌟'; titulo=t('res_excelente');      sub=t('res_id_excelente_sub'); }
+  else if (pct >= 60)   { emoji='👏'; titulo=t('res_bien');            sub=t('res_id_bien_sub'); }
+  else if (pct >= 40)   { emoji='🙂'; titulo=t('res_mejorar');         sub=t('res_id_mejorar_sub'); }
+  else                  { emoji='😅'; titulo=t('res_id_practicar');    sub=t('res_id_practicar_sub'); }
   $('res-emoji').textContent     = emoji;
   $('res-title').textContent     = titulo;
   $('res-sub').textContent       = sub;
@@ -1035,9 +1035,9 @@ function renderizarAtlas() {
       <div class="atlas-card-flag" aria-hidden="true"><img src="https://flagcdn.com/w80/${p.code}.png" alt="${p.nombre}" class="flag-img-atlas" /></div>
       <div class="atlas-card-details">
         <div class="atlas-card-name">${p.nombre}</div>
-        <div class="atlas-card-info">🏙️ Capital: <span>${p.capital}</span></div>
-        <div class="atlas-card-info">👥 Población: <span>${p.poblacion.toLocaleString('es-ES')}</span></div>
-        <div class="atlas-card-info">📍 Región: <span>${REGIONES[p.region]?.label || p.region}</span></div>
+        <div class="atlas-card-info">🏙️ ${t('atlas_capital_lbl')}: <span>${p.capital}</span></div>
+        <div class="atlas-card-info">👥 ${t('atlas_pop_lbl')}: <span>${p.poblacion.toLocaleString(currentLang === 'en' ? 'en-US' : 'es-ES')}</span></div>
+        <div class="atlas-card-info">📍 ${t('atlas_region_lbl')}: <span>${tRegion(p.region)}</span></div>
       </div>
     `;
     grid.appendChild(card);
@@ -1274,6 +1274,39 @@ const I18N = {
     wordle_result_lose_sub: 'Mañana habrá un nuevo país. ¡Vuelve a intentarlo!',
     wordle_no_vecinos:    'Ninguno (país insular)',
     wordle_timeout_safe:  'El país de hoy no tiene coordenadas registradas.',
+    // Pantalla de resultados - juego normal
+    res_perfecto:     '¡Perfecto!',
+    res_perfecto_sub: '¡Lo has clavado todo! Eres un experto.',
+    res_excelente:    '¡Excelente!',
+    res_excelente_sub:'¡Gran conocimiento geográfico!',
+    res_bien:         '¡Bien hecho!',
+    res_bien_sub:     '¡Eso estuvo bastante bien!',
+    res_mejorar:      'Puedes mejorar',
+    res_mejorar_sub:  '¡Sigue practicando y lo lograrás!',
+    res_estudiar:     '¡A estudiar!',
+    res_estudiar_sub: '¡La próxima vez mejor!',
+    res_sin_vidas:    'Sin vidas',
+    res_sin_vidas_sub:'¡Sin vidas, pero fue emocionante!',
+    // Resultados - modo idiomas
+    res_id_perfecto_sub:  '¡Reconociste todos los idiomas!',
+    res_id_excelente_sub: '¡Oído y vista de lingüista!',
+    res_id_bien_sub:      '¡Buen trabajo con los idiomas!',
+    res_id_mejorar_sub:   '¡Sigue escuchando idiomas!',
+    res_id_practicar:     '¡A practicar!',
+    res_id_practicar_sub: '¡Los idiomas son difíciles, no te rindas!',
+    // Toasts generales
+    toast_correct_pts: '¡Correcto! +{pts}',
+    toast_timeout:     '¡Tiempo! ⏱️',
+    toast_no_paises:   'No hay suficientes países en esta región',
+    toast_pocos:       '¡Solo hay {n} países en esa región!',
+    toast_stats:       '🎮 {j} jugados · ✅ {pct}% ganados · 🔥 Racha: {r}',
+    // HUD juego
+    hud_lives_label:   'vidas',
+    hud_questions_label: 'preguntas',
+    // Atlas
+    atlas_capital_lbl: 'Capital',
+    atlas_pop_lbl:     'Población',
+    atlas_region_lbl:  'Región',
     // GeoWordle pistas
     pista_continente:     t => `Continente: ${t}`,
     // Toasts wordle
@@ -1446,6 +1479,39 @@ const I18N = {
     wordle_result_lose_sub: 'There will be a new country tomorrow. Come back!',
     wordle_no_vecinos:    'None (island country)',
     wordle_timeout_safe:  "Today's country has no registered coordinates.",
+    // Results screen - normal game
+    res_perfecto:     'Perfect!',
+    res_perfecto_sub: 'You nailed every single one! Geography expert.',
+    res_excelente:    'Excellent!',
+    res_excelente_sub:'Great geographic knowledge!',
+    res_bien:         'Well done!',
+    res_bien_sub:     'That was pretty good!',
+    res_mejorar:      'Room to improve',
+    res_mejorar_sub:  'Keep practicing and you will get there!',
+    res_estudiar:     'Back to the books!',
+    res_estudiar_sub: 'Better luck next time!',
+    res_sin_vidas:    'Out of lives',
+    res_sin_vidas_sub:'No lives left, but what a ride!',
+    // Results - languages mode
+    res_id_perfecto_sub:  'You recognized every language!',
+    res_id_excelente_sub: 'Eyes and ears of a linguist!',
+    res_id_bien_sub:      'Good work with the languages!',
+    res_id_mejorar_sub:   'Keep listening to languages!',
+    res_id_practicar:     'Keep practicing!',
+    res_id_practicar_sub: "Languages are tough — don't give up!",
+    // General toasts
+    toast_correct_pts: 'Correct! +{pts}',
+    toast_timeout:     "Time's up! ⏱️",
+    toast_no_paises:   'Not enough countries in this region',
+    toast_pocos:       'Only {n} countries in that region!',
+    toast_stats:       '🎮 {j} played · ✅ {pct}% won · 🔥 Streak: {r}',
+    // HUD
+    hud_lives_label:   'lives',
+    hud_questions_label: 'questions',
+    // Atlas
+    atlas_capital_lbl: 'Capital',
+    atlas_pop_lbl:     'Population',
+    atlas_region_lbl:  'Region',
     toast_pais_invalido:  'Enter a valid country from the list',
     toast_ya_intentado:   'You already tried that country',
     rank_player: 'Player',

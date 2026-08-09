@@ -646,12 +646,12 @@ function procesarRespuestaIdioma(idiomaId, btnClicado) {
 
   if (correcto) {
     playSound('correct');
-    mostrarToast('¡Correcto! +' + resultado.puntos, 'correct', 900);
+    mostrarToast((typeof t==='function'?t('toast_correct_pts'):'¡Correcto! +{pts}').replace('{pts}', resultado.puntos), 'correct', 900);
     mostrarPuntosFlotantes(resultado.puntos, btnClicado);
   } else {
     playSound('wrong');
     const nombreCorrecto = idiomasJuego.pregunta.correcto.nombre;
-    mostrarToast(`Era ${nombreCorrecto} 💔`, 'wrong', 1200);
+    mostrarToast((typeof t==='function'?t('wordle_result_lose_pre'):'Era ') + nombreCorrecto + ' 💔', 'wrong', 1200);
   }
 
   actualizarHUDIdiomas(resultado);
@@ -683,7 +683,7 @@ function onTiempoAgotadoIdioma() {
     }
   });
 
-  mostrarToast('¡Tiempo! ⏱️', 'wrong', 900);
+  mostrarToast(typeof t==='function'?t('toast_timeout'):'¡Tiempo! ⏱️', 'wrong', 900);
   actualizarHUDIdiomas({ correcto: false, puntos: 0, racha: 0 });
 
   setTimeout(() => {
