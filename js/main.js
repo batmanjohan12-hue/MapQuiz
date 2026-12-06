@@ -434,7 +434,13 @@ function iniciarJuego(modo, region) {
 
 function siguientePregunta() {
   if (!juegoActual) return;
-  if (juegoActual.terminado) { setTimeout(mostrarResultados, 600); return; }
+  const juego = juegoActual;
+  if (juego.terminado) {
+    // Si el jugador sale o empieza otra partida en estos 600 ms, no mostramos
+    // los resultados de la partida anterior sobre la nueva.
+    setTimeout(() => { if (juegoActual === juego) mostrarResultados(); }, 600);
+    return;
+  }
   const pregunta = juegoActual.generarPregunta();
   renderizarPregunta(pregunta);
   actualizarProgreso();
