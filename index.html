@@ -3,702 +3,367 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Map Quiz — El Juego de Geografía</title>
-  <meta name="description" content="Pon a prueba tu conocimiento geográfico. Adivina países por sus banderas, capitales y población. ¡Compite por el primer lugar!" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%232563eb'/><path d='M20 40c10-10 30-10 40 0s20 20 20 30' stroke='white' stroke-width='4' fill='none'/><circle cx='60' cy='35' r='5' fill='white'/></svg>" />
+  <title>MapQuiz — El Juego de Geografía</title>
+  <meta name="description" content="Pon a prueba tu conocimiento geográfico." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%236366f1'/><stop offset='100%25' stop-color='%234f46e5'/></linearGradient></defs><circle cx='50' cy='50' r='46' fill='url(%23g)'/><path d='M30 50 Q30 30 50 30 Q70 30 70 50 Q70 70 50 70 Q30 70 30 50' fill='none' stroke='white' stroke-width='3'/><path d='M30 50 L70 50 M50 30 L50 70' stroke='white' stroke-width='2.5' stroke-linecap='round'/><circle cx='50' cy='50' r='4' fill='white'/><path d='M25 45 Q35 40 45 48' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/><path d='M55 52 Q65 58 75 50' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/></svg>" />
   <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 </head>
 <body>
 
-<!-- ═══════════════════════════════════════════════════════
-     TOAST DE FEEDBACK (global)
-════════════════════════════════════════════════════════ -->
 <div id="feedback-toast" class="feedback-toast" role="alert" aria-live="polite"></div>
+<div id="flags-bg" class="flags-bg"></div>
 
-<!-- Canvas para temas de planetas -->
-<canvas id="bg-canvas"></canvas>
-
-<!-- Fondo de banderas animadas -->
-<div class="flags-bg" id="flags-bg">
-  <!-- Las filas de banderas se generan dinámicamente con JS -->
-</div>
-
-<!-- ═══════════════════════════════════════════════════════
-     MODAL DE RANKING
-════════════════════════════════════════════════════════ -->
-<div id="ranking-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Tabla de clasificación">
+<!-- ═══ MODAL RANKING ═══ -->
+<div id="ranking-modal" class="modal-overlay">
   <div class="modal">
     <div class="modal-header">
-      <h2>🏆 Tabla de Clasificación</h2>
-      <button id="btn-close-ranking" class="modal-close--inline" aria-label="Cerrar">✕</button>
+      <h2 data-i18n="ranking_title">🏆 Clasificación Global</h2>
+      <button class="modal-close--inline" id="btn-close-ranking" aria-label="Cerrar">✕</button>
     </div>
     <div class="modal-body">
-      <div class="ranking-tabs" role="tablist">
-        <button class="tab-btn active" data-tab="todos"     role="tab">🌍 Todos</button>
-        <button class="tab-btn"        data-tab="banderas"  role="tab">🏳️ Banderas</button>
-        <button class="tab-btn"        data-tab="capitales" role="tab">🏙️ Capitales</button>
-        <button class="tab-btn"        data-tab="poblacion" role="tab">👥 Población</button>
-        <button class="tab-btn"        data-tab="banderas_inverso" role="tab">🔄🏳️ Inverso</button>
+      <div class="ranking-tabs">
+        <button class="tab-btn active" data-tab="todos" data-i18n="ranking_all">Todos</button>
+        <button class="tab-btn" data-tab="banderas">🚩</button>
+        <button class="tab-btn" data-tab="capitales">🏛️</button>
+        <button class="tab-btn" data-tab="poblacion">👥</button>
+        <button class="tab-btn" data-tab="banderas_inverso">🔄</button>
       </div>
-      <table class="ranking-table" aria-label="Clasificación">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th data-i18n="rank_player">Jugador</th>
-            <th data-i18n="rank_points">Puntos</th>
-            <th data-i18n="rank_mode">Modo</th>
-            <th data-i18n="rank_date">Fecha</th>
-          </tr>
-        </thead>
+      <table class="ranking-table">
+        <thead><tr>
+          <th>#</th>
+          <th data-i18n="rank_player">Jugador</th>
+          <th data-i18n="rank_points">Puntos</th>
+          <th data-i18n="rank_mode">Modo</th>
+          <th data-i18n="rank_date">Fecha</th>
+        </tr></thead>
         <tbody id="ranking-tbody">
-          <tr><td colspan="5" class="ranking-empty">Cargando...</td></tr>
+          <tr><td colspan="5" class="ranking-empty" data-i18n="rank_loading">Cargando...</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════
-     PANTALLA 1 — MENÚ PRINCIPAL
-════════════════════════════════════════════════════════ -->
-<main id="screen-menu" class="screen" role="main">
-  <div class="top-controls">
-    <button id="btn-mute" class="btn-icon-toggle" aria-label="Silenciar sonido">🔊</button>
-    <!-- Botón de opciones extra -->
-    <div class="options-menu-wrap">
-      <button id="btn-options" class="options-menu-btn" aria-label="Opciones" title="Opciones">⚙️</button>
-      <div id="options-dropdown" class="options-dropdown" role="menu">
-
-        <!-- Navegación -->
-        <div class="options-section-label" data-i18n="nav">Navegación</div>
-        <button class="options-item" id="opt-atlas" role="menuitem">
-          <span class="opt-icon">📖</span>
-          <span data-i18n="atlas">Atlas de Geografía</span>
-        </button>
-        <button class="options-item" id="opt-ranking" role="menuitem">
-          <span class="opt-icon">🏆</span>
-          <span data-i18n="ranking">Clasificación</span>
-        </button>
-
-        <div class="options-divider"></div>
-
-        <!-- Tema -->
-        <div class="options-section-label" data-i18n="theme_label">Tema</div>
-        <button class="options-item theme-toggle-btn" id="opt-theme-toggle" role="menuitem" aria-expanded="false">
-          <span class="opt-icon">🎨</span>
-          <span data-i18n="theme">Apariencia</span>
-          <span class="opt-arrow">▶</span>
-        </button>
-        <div class="theme-submenu" id="theme-submenu">
-          <button class="options-item" data-theme-val="dark">
-            <span class="opt-icon">🌙</span>
-            <span data-i18n="theme_dark">Oscuro</span>
-            <span class="opt-check">✓</span>
-          </button>
-          <button class="options-item" data-theme-val="light">
-            <span class="opt-icon">☀️</span>
-            <span data-i18n="theme_light">Claro</span>
-            <span class="opt-check">✓</span>
-          </button>
-          <!-- Tema banderas: oculto temporalmente, en desarrollo
-          <button class="options-item" data-theme-val="flags">
-            <span class="opt-icon">🏳️</span>
-            <span data-i18n="theme_flags">Banderas animadas</span>
-            <span class="opt-check">✓</span>
-          </button>
-          -->
-        </div>
-
-        <div class="options-divider"></div>
-
-        <!-- Idioma -->
-        <div class="options-section-label" data-i18n="lang_label">Idioma</div>
-        <button class="options-item lang-item" data-lang="es" role="menuitem">
-          <span class="opt-icon">🇪🇸</span>
-          <span>Español</span>
-          <span class="opt-check">✓</span>
-        </button>
-        <button class="options-item lang-item" data-lang="en" role="menuitem">
-          <span class="opt-icon">🇬🇧</span>
-          <span>English</span>
-          <span class="opt-check">✓</span>
-        </button>
-
-      </div>
-    </div>
-  </div>
-
-  <div class="menu-grid-layout">
-
-    <!-- COLUMNA IZQUIERDA — Progreso + Wordle -->
-    <div class="menu-left-col">
-
-      <!-- Botón acordeón (solo móvil) -->
-      <button class="mobile-accordion-trigger" id="acc-left-btn" aria-expanded="false">
-        <span>📊 Tu progreso y GeoWordle</span>
-        <span class="acc-chevron">▼</span>
-      </button>
-
-      <!-- Contenido del acordeón -->
-      <div class="mobile-accordion-body" id="acc-left-body">
-
-        <!-- Progreso por región -->
-        <div class="side-panel glass">
-          <div class="panel-header" data-i18n="your_progress">🗺️ Tu Progreso</div>
-          <div class="region-progress-list" id="region-progress-list">
-            <!-- Se genera dinámicamente -->
-          </div>
-        </div>
-
-        <!-- Racha GeoWordle -->
-        <div class="side-panel glass">
-          <div class="panel-header" data-i18n="geowordle_lbl">🌍 GeoWordle</div>
-          <div class="wordle-racha-widget">
-            <div class="wordle-racha-widget-item">
-              <div class="wordle-racha-widget-val" id="ww-racha">0</div>
-              <div class="wordle-racha-widget-lbl" data-i18n="streak_current">Racha actual</div>
-            </div>
-            <div class="wordle-racha-widget-item">
-              <div class="wordle-racha-widget-val" id="ww-max">0</div>
-              <div class="wordle-racha-widget-lbl" data-i18n="streak_max">Racha máxima</div>
-            </div>
-            <div class="wordle-racha-widget-item">
-              <div class="wordle-racha-widget-val" id="ww-jugados">0</div>
-              <div class="wordle-racha-widget-lbl" data-i18n="played">Jugados</div>
-            </div>
-            <div class="wordle-racha-widget-item">
-              <div class="wordle-racha-widget-val" id="ww-ganados">0%</div>
-              <div class="wordle-racha-widget-lbl" data-i18n="won">Ganados</div>
-            </div>
-          </div>
-          <div id="ww-estado-hoy" class="wordle-jugado-hoy pendiente" role="button" tabindex="0">
-            🎯 Jugar GeoWordle de hoy
-          </div>
-        </div>
-
-      </div><!-- fin acc-left-body -->
-    </div><!-- fin menu-left-col -->
-
-    <!-- COLUMNA CENTRAL -->
-    <div class="menu-center-col">
-      <!-- Header -->
-      <header class="menu-header">
-        <div class="logo">
-          <div class="logo-icon" aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%;height:100%"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-          </div>
-          <div>
-            <div class="logo-text">Map Quiz</div>
-            <div class="logo-tag">El juego de geografía mundial</div>
-          </div>
-        </div>
-        <p class="menu-subtitle">
-          Pon a prueba tu conocimiento geográfico.<br>
-          Banderas · Capitales · Población
-        </p>
-      </header>
-
-      <!-- Selección de modo -->
-      <section class="menu-section" aria-labelledby="lbl-modo">
-        <h2 id="lbl-modo">Elige un modo de juego</h2>
-        <div class="modo-grid" role="radiogroup" aria-labelledby="lbl-modo">
-
-          <div class="modo-card" data-modo="banderas" role="radio" aria-checked="false" tabindex="0" id="modo-banderas">
-            <div class="modo-card-main">
-              <div class="modo-emoji">🏳️</div>
-              <div>
-                <div class="modo-nombre">Banderas</div>
-                <div class="modo-desc">Identifica el país por su bandera</div>
-              </div>
-              <span class="modo-arrow">▶</span>
-            </div>
-            <div class="formato-inline-wrap"><div class="formato-inline" aria-label="Elige un formato">
-              <button class="formato-pill" data-formato="clasico">⏱️ Clásico</button>
-              <button class="formato-pill" data-formato="supervivencia">❤️ Supervivencia</button>
-              <button class="formato-pill" data-formato="contrareloj">⚡ Contra Reloj</button>
-            </div></div>
-          </div>
-
-          <div class="modo-card" data-modo="capitales" role="radio" aria-checked="false" tabindex="0" id="modo-capitales">
-            <div class="modo-card-main">
-              <div class="modo-emoji">🏙️</div>
-              <div>
-                <div class="modo-nombre">Capitales</div>
-                <div class="modo-desc">Encuentra la capital del país</div>
-              </div>
-              <span class="modo-arrow">▶</span>
-            </div>
-            <div class="formato-inline-wrap"><div class="formato-inline" aria-label="Elige un formato">
-              <button class="formato-pill" data-formato="clasico">⏱️ Clásico</button>
-              <button class="formato-pill" data-formato="supervivencia">❤️ Supervivencia</button>
-              <button class="formato-pill" data-formato="contrareloj">⚡ Contra Reloj</button>
-            </div></div>
-          </div>
-
-          <div class="modo-card" data-modo="poblacion" role="radio" aria-checked="false" tabindex="0" id="modo-poblacion">
-            <div class="modo-card-main">
-              <div class="modo-emoji">👥</div>
-              <div>
-                <div class="modo-nombre">Población</div>
-                <div class="modo-desc">¿Qué país tiene más habitantes?</div>
-              </div>
-              <span class="modo-arrow">▶</span>
-            </div>
-            <div class="formato-inline-wrap"><div class="formato-inline" aria-label="Elige un formato">
-              <button class="formato-pill" data-formato="clasico">⏱️ Clásico</button>
-              <button class="formato-pill" data-formato="supervivencia">❤️ Supervivencia</button>
-              <button class="formato-pill" data-formato="contrareloj">⚡ Contra Reloj</button>
-            </div></div>
-          </div>
-
-          <div class="modo-card" data-modo="banderas_inverso" role="radio" aria-checked="false" tabindex="0" id="modo-banderas-inverso">
-            <div class="modo-card-main">
-              <div class="modo-emoji">🔄🏳️</div>
-              <div>
-                <div class="modo-nombre">Banderas Inverso</div>
-                <div class="modo-desc">Identifica la bandera por el nombre del país</div>
-              </div>
-              <span class="modo-arrow">▶</span>
-            </div>
-            <div class="formato-inline-wrap"><div class="formato-inline" aria-label="Elige un formato">
-              <button class="formato-pill" data-formato="clasico">⏱️ Clásico</button>
-              <button class="formato-pill" data-formato="supervivencia">❤️ Supervivencia</button>
-              <button class="formato-pill" data-formato="contrareloj">⚡ Contra Reloj</button>
-            </div></div>
-          </div>
-
-          <!-- Card especial: Idiomas (abre modal de selección) -->
-          <div class="modo-card modo-card-idiomas" id="modo-idiomas" tabindex="0" role="button" aria-label="Modo idiomas">
-            <div class="modo-card-main">
-              <div class="modo-emoji">🗣️</div>
-              <div>
-                <div class="modo-nombre">Idiomas</div>
-                <div class="modo-desc">Reconoce idiomas por escritura o por audio</div>
-              </div>
-              <span class="modo-arrow idiomas-badge">✨ Nuevo</span>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      <!-- Selección de región -->
-      <section class="menu-section" aria-labelledby="lbl-region">
-        <h2 id="lbl-region">Filtrar por región</h2>
-        <div class="region-grid" role="radiogroup" aria-labelledby="lbl-region">
-          <button class="region-pill" data-region="mundo"         id="region-mundo">         🌍 Todo el mundo</button>
-          <button class="region-pill" data-region="america_norte" id="region-america-norte"> 🌎 América del Norte</button>
-          <button class="region-pill" data-region="america_sur"   id="region-america-sur">   🌎 América del Sur</button>
-          <button class="region-pill" data-region="europa"        id="region-europa">        🌍 Europa</button>
-          <button class="region-pill" data-region="asia"          id="region-asia">          🌏 Asia</button>
-          <button class="region-pill" data-region="africa"        id="region-africa">        🌍 África</button>
-          <button class="region-pill" data-region="oceania"       id="region-oceania">       🌏 Oceanía</button>
-        </div>
-      </section>
-
-      <!-- Footer de acciones -->
-      <footer class="menu-footer">
-        <button id="btn-wordle-menu" class="btn btn-primary btn-lg wordle-menu-btn" aria-label="Jugar GeoWordle del día">
-          🌍 GeoWordle del Día
-        </button>
-      </footer>
-    </div>
-
-    <!-- COLUMNA DERECHA -->
-    <div class="menu-right-col">
-
-      <!-- Botón acordeón (solo móvil) -->
-      <button class="mobile-accordion-trigger" id="acc-right-btn" aria-expanded="false">
-        <span>🌍 País del Día · Top 3 · Stats</span>
-        <span class="acc-chevron">▼</span>
-      </button>
-
-      <!-- Contenido del acordeón -->
-      <div class="mobile-accordion-body" id="acc-right-body">
-      <!-- Panel País del Día -->
-      <div class="side-panel glass" id="panel-pais-dia">
-        <div class="panel-header" data-i18n="country_day">🌟 País del Día</div>
-        <div class="panel-body text-center" style="display:flex; flex-direction:column; align-items:center;">
-          <img id="pd-bandera" style="width: 80px; height: auto; border-radius: 4px; box-shadow: var(--shadow); margin-bottom: 12px; margin-top:10px;" alt="Bandera del país del día" />
-          <div id="pd-nombre" style="font-family: var(--ff-head); font-weight: bold; font-size: 1.3rem;">Cargando...</div>
-          <div id="pd-capital" style="color: var(--text-2); font-size: 0.95rem; margin-top: 4px;"></div>
-          <div id="pd-poblacion" style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;"></div>
-        </div>
-      </div>
-
-      <!-- Panel Curiosidades -->
-      <div class="side-panel glass" id="panel-curiosidades">
-        <div class="panel-header" data-i18n="did_you_know">💡 ¿Sabías que...?</div>
-        <div class="panel-body" style="font-style: italic; color: var(--text-2); min-height: 80px; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.5;">
-          <span id="curiosidad-texto">Cargando curiosidad...</span>
-        </div>
-      </div>
-
-      <!-- Panel Stats y Mini Ranking -->
-      <div class="side-panel glass">
-        <div class="panel-header" style="margin-bottom:12px;" data-i18n="top3">🏆 Top 3 Clasificación</div>
-        <div id="mini-ranking-list" style="display:flex; flex-direction:column; gap: 8px;">
-          <div style="color: var(--text-muted); font-size: 0.9rem; text-align:center; padding: 10px 0;">Nadie ha jugado aún. ¡Sé el primero!</div>
-        </div>
-
-        <div class="panel-header" style="margin-top: 24px; margin-bottom:12px;" data-i18n="your_stats">📈 Tus Estadísticas Rápidas</div>
-        <div class="quick-stats-mini" style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-          <div style="background:var(--bg-2); padding:10px; border-radius:var(--r-md); text-align:center;">
-            <div class="qstat-lbl" style="font-size:0.7rem; color:var(--text-muted); text-transform:uppercase;">Partidas</div>
-            <div class="qstat-val-mini" id="qs-partidas" style="font-weight:bold; color:var(--primary); font-size:1.2rem;">0</div>
-          </div>
-          <div style="background:var(--bg-2); padding:10px; border-radius:var(--r-md); text-align:center;">
-            <div class="qstat-lbl" style="font-size:0.7rem; color:var(--text-muted); text-transform:uppercase;" data-i18n="stat_aciertos">Aciertos</div>
-            <div class="qstat-val-mini" id="qs-aciertos" style="font-weight:bold; color:var(--primary); font-size:1.2rem;">0</div>
-          </div>
-          <div style="background:var(--bg-2); padding:10px; border-radius:var(--r-md); text-align:center;">
-            <div class="qstat-lbl" style="font-size:0.7rem; color:var(--text-muted); text-transform:uppercase;">Mejor</div>
-            <div class="qstat-val-mini" id="qs-best" style="font-weight:bold; color:var(--primary); font-size:1.2rem;">0</div>
-          </div>
-          <div style="background:var(--bg-2); padding:10px; border-radius:var(--r-md); text-align:center;">
-            <div class="qstat-lbl" style="font-size:0.7rem; color:var(--text-muted); text-transform:uppercase;">Racha</div>
-            <div class="qstat-val-mini" id="qs-racha" style="font-weight:bold; color:var(--primary); font-size:1.2rem;">0</div>
-          </div>
-        </div>
-      </div><!-- fin acc-right-body -->
-    </div><!-- fin menu-right-col -->
-  </div><!-- fin menu-grid-layout -->
-</main>
-
-<!-- ═══════════════════════════════════════════════════════
-     PANTALLA 2 — JUEGO
-════════════════════════════════════════════════════════ -->
-<section id="screen-game" class="screen" role="main" aria-label="Partida en curso">
-
-  <!-- HUD -->
-  <div class="hud" role="status" aria-live="polite">
-    <div class="hud-left">
-      <div id="hud-lives" class="lives-display" aria-label="Vidas restantes"></div>
-      <div id="hud-streak" class="streak-display" aria-label="Racha">
-        <span class="streak-fire">🔥</span>
-        <span id="streak-num">0</span>
-      </div>
-    </div>
-    <div style="font-size:.78rem;color:var(--text-muted)" id="game-modo-label"></div>
-    <div class="hud-right">
-      <button id="btn-mute-game" class="btn-mute-toggle-game" aria-label="Silenciar sonido" title="Silenciar sonido">🔊</button>
-      <div id="hud-score" class="score-display" aria-label="Puntaje">0</div>
-      <button id="btn-salir-juego" class="modal-close--inline" aria-label="Salir del juego" title="Salir">✕</button>
-    </div>
-  </div>
-
-  <!-- Barra de progreso -->
-  <div class="progress-bar-wrap" aria-label="Progreso de la partida">
-    <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="10">
-      <div id="progress-fill" class="progress-fill" style="width:0%"></div>
-    </div>
-    <div id="progress-label" class="progress-label">0 / 10</div>
-  </div>
-
-  <!-- Área de juego -->
-  <div class="game-area">
-
-    <!-- Timer -->
-    <div class="timer-wrap" aria-label="Tiempo restante">
-      <div class="timer-bar">
-        <div id="timer-fill" class="timer-fill" style="width:100%"></div>
-      </div>
-      <div id="timer-num" class="timer-num" aria-live="polite">15</div>
-    </div>
-
-    <!-- Contenido dinámico (pregunta + opciones) -->
-    <div id="game-area-content" style="display:contents"></div>
-
-  </div>
-
-</section>
-
-<!-- ═══════════════════════════════════════════════════════
-     PANTALLA 3 — RESULTADOS
-════════════════════════════════════════════════════════ -->
-<section id="screen-results" class="screen" role="main" aria-label="Resultados de la partida">
-
-  <!-- Encabezado -->
-  <div class="results-header">
-    <div id="res-emoji"  class="results-emoji"  aria-hidden="true">🏆</div>
-    <h1 id="res-title"  class="results-title">¡Excelente!</h1>
-    <p  id="res-sub"    class="results-sub"></p>
-    <p  id="res-modo"   style="font-size:.8rem;color:var(--text-muted);margin-top:8px"></p>
-  </div>
-
-  <!-- Puntaje grande -->
-  <div class="score-big glass" aria-label="Puntaje final">
-    <div id="res-score-val" class="score-big-val">0</div>
-    <div class="score-big-lbl">puntos totales</div>
-  </div>
-
-  <!-- Stats de la partida -->
-  <div class="stats-grid" role="list" aria-label="Estadísticas de la partida">
-    <div class="stat-card" role="listitem">
-      <div id="res-stat-aciertos" class="stat-val">0/10</div>
-      <div class="stat-lbl" data-i18n="stat_aciertos">Aciertos</div>
-    </div>
-    <div class="stat-card" role="listitem">
-      <div id="res-stat-pct" class="stat-val">0%</div>
-      <div class="stat-lbl" data-i18n="stat_precision">Precisión</div>
-    </div>
-    <div class="stat-card" role="listitem">
-      <div id="res-stat-racha" class="stat-val">0</div>
-      <div class="stat-lbl" data-i18n="stat_racha_max">Racha máxima 🔥</div>
-    </div>
-    <div class="stat-card" role="listitem">
-      <div id="res-stat-puntaje" class="stat-val">0</div>
-      <div class="stat-lbl" data-i18n="stat_mejor_puntaje">Mejor puntaje</div>
-    </div>
-  </div>
-
-  <!-- Guardar en ranking -->
-  <div class="save-score-form glass" aria-label="Guardar puntuación">
-    <h3 data-i18n="save_title">💾 Guardar en clasificación</h3>
-    <p style="font-size:.85rem;color:var(--text-2)" data-i18n="save_subtitle">¡Introduce tu nombre para guardar tu puntaje!</p>
-    <input
-      id="input-nombre"
-      type="text"
-      placeholder="Tu nombre aquí..." data-i18n-placeholder="name_placeholder"
-      maxlength="20"
-      autocomplete="off"
-      aria-label="Tu nombre"
-    />
-    <button id="btn-guardar" class="btn btn-primary" aria-label="Guardar puntaje">
-      <span data-i18n="save_btn_txt">Guardar puntaje</span> ✨
-    </button>
-    <p id="msg-guardado" style="display:none;color:var(--success);font-size:.9rem;text-align:center">
-      ✅ ¡Puntaje guardado con éxito!
-    </p>
-  </div>
-
-  <!-- Historial de respuestas de la partida -->
-  <div class="history-accordion glass" id="history-accordion" aria-label="Revisión de respuestas">
-    <button class="accordion-trigger" id="btn-toggle-history">
-      <span>🔍 Revisar mis respuestas</span>
-      <span class="chevron">▼</span>
-    </button>
-    <div class="accordion-content" id="history-content" style="max-height:0;overflow:hidden;transition:max-height var(--t-mid) ease;">
-      <ul class="history-list" id="history-list">
-        <!-- Se llena dinámicamente -->
-      </ul>
-    </div>
-  </div>
-
-  <!-- Acciones -->
-  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
-    <button id="btn-jugar-de-nuevo" class="btn btn-primary" aria-label="Jugar de nuevo con el mismo modo">
-      <span data-i18n="play_again_txt"><span data-i18n="play_again_txt">🔄 Jugar de nuevo</span></span>
-    </button>
-    <button id="btn-ranking-results" class="btn btn-ghost" aria-label="Ver tabla de clasificación">
-      <span data-i18n="see_ranking">🏆 Clasificación</span>
-    </button>
-    <button id="btn-cambiar-modo" class="btn btn-ghost" aria-label="Ir al menú principal">
-      <span data-i18n="back_menu_txt">🏠 Menú principal</span>
-    </button>
-  </div>
-
-</section>
-
-<!-- ═══════════════════════════════════════════════════════
-     PANTALLA 4 — WORDLE DE PAÍSES
-════════════════════════════════════════════════════════ -->
-<section id="screen-wordle" class="screen" role="main" aria-label="Wordle de países">
-
-  <header class="wordle-header">
-    <button id="btn-salir-wordle" class="btn btn-ghost btn-sm" data-i18n="wordle_back">🏠 Volver</button>
-    <div class="wordle-title-wrap">
-      <h1 class="wordle-title">🌍 GeoWordle</h1>
-      <p class="wordle-subtitle" data-i18n="wordle_subtitle">Adivina el país del día</p>
-    </div>
-    <button id="btn-wordle-stats" class="btn btn-ghost btn-sm" data-i18n="wordle_stats_btn">📊 Stats</button>
-  </header>
-
-  <!-- Info de intentos -->
-  <div class="wordle-intentos-wrap">
-    <span id="wordle-intentos-label" class="wordle-intentos-label">4 intentos restantes</span>
-    <div id="wordle-dots" class="wordle-dots">
-      <span class="wordle-dot"></span>
-      <span class="wordle-dot"></span>
-      <span class="wordle-dot"></span>
-      <span class="wordle-dot"></span>
-    </div>
-  </div>
-
-  <!-- Zona de pistas (se revelan progresivamente) -->
-  <div class="wordle-pistas-grid" id="wordle-pistas">
-    <!-- Pista 0: Continente — siempre visible desde el inicio -->
-    <div class="pista-card visible" id="pista-continente">
-      <div class="pista-icon">🌍</div>
-      <div class="pista-label" id="pista-label-continente" data-i18n="wordle_hint_continent">Continente</div>
-      <div class="pista-valor" id="pista-val-continente">?</div>
-    </div>
-    <!-- Pista 1: Población — se revela tras 1er fallo -->
-    <div class="pista-card" id="pista-poblacion">
-      <div class="pista-icon">👥</div>
-      <div class="pista-label" id="pista-label-poblacion" data-i18n="wordle_hint_pop">Población</div>
-      <div class="pista-valor" id="pista-val-poblacion">?</div>
-    </div>
-    <!-- Pista 2: Capital — se revela tras 2do fallo -->
-    <div class="pista-card" id="pista-capital">
-      <div class="pista-icon">🏙️</div>
-      <div class="pista-label" id="pista-label-capital" data-i18n="wordle_hint_capital">Capital</div>
-      <div class="pista-valor" id="pista-val-capital">?</div>
-    </div>
-    <!-- Pista 3: Vecinos — se revela tras 3er fallo -->
-    <div class="pista-card" id="pista-vecinos">
-      <div class="pista-icon">🗺️</div>
-      <div class="pista-label" id="pista-label-vecinos" data-i18n="wordle_hint_neighbors">Países vecinos</div>
-      <div class="pista-valor" id="pista-val-vecinos">?</div>
-    </div>
-  </div>
-
-  <!-- Input de búsqueda con autocompletado -->
-  <div class="wordle-input-section" id="wordle-input-section">
-    <div class="wordle-search-wrap">
-      <input
-        type="text"
-        id="wordle-input"
-        class="wordle-input"
-        placeholder="Escribe un país..."
-        autocomplete="off"
-        aria-label="Nombre del país"
-        aria-autocomplete="list"
-      />
-      <button id="btn-wordle-adivinar" class="btn btn-primary" data-i18n="wordle_guess_btn">Adivinar →</button>
-    </div>
-    <ul id="wordle-autocomplete" class="wordle-autocomplete" role="listbox" aria-label="Sugerencias"></ul>
-  </div>
-
-  <!-- Historial de intentos fallidos -->
-  <div class="wordle-historial" id="wordle-historial"></div>
-
-  <!-- Nota explicativa de distancia (aparece tras el primer intento) -->
-  <div class="wordle-dist-hint" id="wordle-dist-hint" aria-hidden="true">
-    <div class="wordle-dist-hint-icon">📍</div>
-    <div class="wordle-dist-hint-text">
-      <strong><span data-i18n="dist_hint_title">¿Qué significa la distancia?</span></strong>
-      Es la distancia en línea recta desde el centro del país que elegiste hasta el país correcto. Cuanto más pequeña, ¡más cerca estás!
-    </div>
-  </div>
-
-  <!-- Panel de resultado (ganó / perdió) -->
-  <div class="wordle-resultado" id="wordle-resultado" style="display:none">
-    <div class="wordle-resultado-emoji" id="wordle-res-emoji">🎉</div>
-    <div class="wordle-resultado-titulo" id="wordle-res-titulo"></div>
-    <div class="wordle-resultado-sub" id="wordle-res-sub"></div>
-    <!-- Bandera revelada -->
-    <img id="wordle-res-bandera" class="wordle-res-bandera" src="" alt="Bandera del país" />
-    <!-- Stats de racha -->
-    <div class="wordle-racha-stats glass" id="wordle-racha-stats">
-      <div class="wordle-racha-item">
-        <div class="wordle-racha-val" id="wstat-jugados">0</div>
-        <div class="wordle-racha-lbl">Jugados</div>
-      </div>
-      <div class="wordle-racha-item">
-        <div class="wordle-racha-val" id="wstat-ganados">0%</div>
-        <div class="wordle-racha-lbl">Ganados</div>
-      </div>
-      <div class="wordle-racha-item">
-        <div class="wordle-racha-val" id="wstat-racha">0</div>
-        <div class="wordle-racha-lbl">Racha actual</div>
-      </div>
-      <div class="wordle-racha-item">
-        <div class="wordle-racha-val" id="wstat-max">0</div>
-        <div class="wordle-racha-lbl" data-i18n="streak_max">Racha máxima</div>
-      </div>
-    </div>
-    <p class="wordle-proximo"><span data-i18n="wordle_next">🕐 Próximo país en:</span> <strong id="wordle-countdown">--:--:--</strong></p>
-  </div>
-
-</section>
-
-<!-- ═══════════════════════════════════════════════════════
-     PANTALLA 5 — ATLAS DE GEOGRAFÍA
-════════════════════════════════════════════════════════ -->
-<section id="screen-atlas" class="screen" role="main" aria-label="Atlas de Geografía">
-
-  <header class="atlas-header">
-    <div class="atlas-header-top">
-      <button id="btn-salir-atlas" class="btn btn-ghost btn-sm">🏠 Volver</button>
-      <h1 class="atlas-title">📖 Atlas Geográfico</h1>
-      <div class="atlas-header-spacer"></div>
-    </div>
-    <p class="atlas-sub">Explora banderas, capitales y poblaciones de todos los países del mundo.</p>
-  </header>
-
-  <div class="atlas-controls glass">
-    <div class="search-input-wrap">
-      <span class="search-icon">🔍</span>
-      <input type="text" id="atlas-search" placeholder="Buscar por país o capital..." data-i18n-placeholder="atlas_search" aria-label="Buscar país o capital" />
-    </div>
-    <div class="filter-wrap">
-      <select id="atlas-filter-region" class="atlas-select" aria-label="Filtrar por región">
-        <option value="mundo">🌍 Todo el mundo</option>
-        <option value="america_norte">🌎 América del Norte</option>
-        <option value="america_sur">🌎 América del Sur</option>
-        <option value="europa">🌍 Europa</option>
-        <option value="asia">🌏 Asia</option>
-        <option value="africa">🌍 África</option>
-        <option value="oceania">🌏 Oceanía</option>
-      </select>
-    </div>
-  </div>
-
-  <div class="atlas-container">
-    <div class="atlas-grid" id="atlas-grid">
-      <!-- Se llena dinámicamente con JS -->
-    </div>
-  </div>
-
-</section>
-
-<!-- ═══════════════════════════════════════════════════════
-     MODAL — SELECCIÓN SUBMODO IDIOMAS
-════════════════════════════════════════════════════════ -->
-<div id="idiomas-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Elige el modo de idiomas">
-  <div class="modal glass">
-    <button id="btn-cerrar-idiomas-modal" class="modal-close" aria-label="Cerrar">✕</button>
+<!-- ═══ MODAL IDIOMAS ═══ -->
+<div id="idiomas-modal" class="modal-overlay">
+  <div class="modal">
+    <button class="modal-close" id="btn-cerrar-idiomas-modal" aria-label="Cerrar">✕</button>
     <div class="idiomas-modal-header">
       <div class="idiomas-modal-emoji">🗣️</div>
       <h2 class="idiomas-modal-titulo" data-i18n="idiomas_title">Modo Idiomas</h2>
       <p class="idiomas-modal-sub" data-i18n="idiomas_sub">¿Cómo quieres identificar el idioma?</p>
     </div>
     <div class="idiomas-submodo-grid">
-      <button id="btn-idiomas-escritura" class="idiomas-submodo-card">
-        <div class="idiomas-submodo-emoji">✍️</div>
+      <div class="idiomas-submodo-card" id="btn-idiomas-escritura" tabindex="0" role="button">
+        <div class="idiomas-submodo-emoji">️✍️</div>
         <div class="idiomas-submodo-nombre" data-i18n="idiomas_writing">Escritura</div>
-        <div class="idiomas-submodo-desc" data-i18n="idiomas_writing_desc">Lee un fragmento de texto y adivina en qué idioma está escrito</div>
-        <div class="idiomas-submodo-ejemplo">
-          <span class="ej-texto">おはようございます</span>
-          <span class="ej-flecha">→</span>
-          <span class="ej-resp">¿Japonés?</span>
-        </div>
-      </button>
-      <button id="btn-idiomas-audio" class="idiomas-submodo-card">
-        <div class="idiomas-submodo-emoji">🔊</div>
-        <div class="idiomas-submodo-nombre" data-i18n="idiomas_audio">Audio</div>
-        <div class="idiomas-submodo-desc" data-i18n="idiomas_audio_desc">Escucha un fragmento de voz y adivina qué idioma es</div>
-        <div class="idiomas-submodo-ejemplo">
-          <span class="ej-texto">🎵 ···</span>
-          <span class="ej-flecha">→</span>
-          <span class="ej-resp">¿Ruso?</span>
-        </div>
-      </button>
+        <div class="idiomas-submodo-desc" data-i18n="idiomas_writing_desc">Lee un fragmento y adivina el idioma</div>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════
-     SCRIPTS
-════════════════════════════════════════════════════════ -->
-<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<!-- ═══ PANTALLA MENÚ ═══ -->
+<section id="screen-menu" class="screen active">
+  <div class="top-controls">
+    <button id="btn-mute" class="btn-icon-toggle" aria-label="Silenciar">🔊</button>
+    <div class="options-menu-wrap">
+      <button id="btn-options" class="options-menu-btn" aria-label="Opciones">⚙️</button>
+      <div id="options-dropdown" class="options-dropdown">
+<div class="options-section-label" data-i18n="nav">Navegación</div>
+<button class="options-item" id="opt-atlas">
+  <span class="opt-icon">🗺️</span>
+  <span data-i18n="atlas">Atlas de Geografía</span>
+</button>
+<button class="options-item" id="opt-ranking">
+  <span class="opt-icon">🏆</span>
+  <span data-i18n="ranking">Clasificación</span>
+</button>
+<div class="options-divider"></div>
+        <button class="options-item theme-toggle-btn" id="opt-theme-toggle">
+<span class="opt-icon">🎨</span><span data-i18n="theme">Apariencia</span><span class="opt-arrow">▶</span>        </button>
+        <div id="theme-submenu" class="theme-submenu">
+          <button class="options-item" data-theme-val="dark"><span class="opt-icon">🌙</span><span data-i18n="theme_dark">Oscuro</span><span class="opt-check">✓</span></button>
+          <button class="options-item" data-theme-val="light"><span class="opt-icon">☀️</span><span data-i18n="theme_light">Claro</span><span class="opt-check">✓</span></button>
+          <button class="options-item" data-theme-val="flags-light"><span class="opt-icon">🏳️</span><span data-i18n="theme_flags_light">Banderas (claro)</span><span class="opt-check">✓</span></button>
+          <button class="options-item" data-theme-val="flags-dark"><span class="opt-icon">🏴</span><span data-i18n="theme_flags_dark">Banderas (oscuro)</span><span class="opt-check">✓</span></button>
+        </div>
+        <div class="options-divider"></div>
+        <div class="options-section-label" data-i18n="lang_label">Idioma</div>
+        <button class="options-item lang-item active" data-lang="es"><span class="opt-icon">🇪🇸</span><span>Español</span><span class="opt-check">✓</span></button>
+        <button class="options-item lang-item" data-lang="en"><span class="opt-icon">🇬🇧</span><span>English</span><span class="opt-check">✓</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="menu-grid-layout">
+    <aside class="menu-left-col">
+      <button id="acc-left-btn" class="mobile-accordion-trigger" aria-expanded="false">
+        <span data-i18n="your_progress">📊 Tu progreso</span><span class="acc-chevron">▼</span>
+      </button>
+      <div id="acc-left-body" class="mobile-accordion-body">
+        <div id="panel-progreso" class="side-panel glass">
+          <h3 id="panel-progreso-header" class="panel-header" data-i18n="your_progress">️ Tu Progreso</h3>
+          <div id="region-progress-list" class="region-progress-list"></div>
+        </div>
+        <div id="panel-wordle" class="side-panel glass">
+          <h3 id="panel-wordle-header" class="panel-header" data-i18n="geowordle_lbl">🌍 GeoWordle</h3>
+          <div class="wordle-racha-widget">
+            <div class="wordle-racha-widget-item"><div id="ww-racha" class="wordle-racha-widget-val">0</div><div class="wordle-racha-widget-lbl" data-i18n="streak_current">Racha actual</div></div>
+            <div class="wordle-racha-widget-item"><div id="ww-max" class="wordle-racha-widget-val">0</div><div class="wordle-racha-widget-lbl" data-i18n="streak_max">Racha máxima 🔥</div></div>
+            <div class="wordle-racha-widget-item"><div id="ww-jugados" class="wordle-racha-widget-val">0</div><div class="wordle-racha-widget-lbl" data-i18n="played">Jugados</div></div>
+            <div class="wordle-racha-widget-item"><div id="ww-ganados" class="wordle-racha-widget-val">0%</div><div class="wordle-racha-widget-lbl" data-i18n="won">Ganados</div></div>
+          </div>
+          <button id="ww-estado-hoy" class="wordle-jugado-hoy pendiente" data-i18n="play_today">🎯 Jugar GeoWordle de hoy</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="menu-center-col">
+      <div class="menu-header">
+        <div class="logo">
+          <div class="logo-icon-new">
+            <svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#6366f1"/>
+                  <stop offset="100%" stop-color="#4f46e5"/>
+                </linearGradient>
+              </defs>
+              <circle cx="32" cy="32" r="30" fill="url(#logoGrad)"/>
+              <path d="M20 32 Q20 20 32 20 Q44 20 44 32 Q44 44 32 44 Q20 44 20 32" fill="none" stroke="white" stroke-width="2.5"/>
+              <path d="M20 32 L44 32 M32 20 L32 44" stroke="white" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="32" cy="32" r="3" fill="white"/>
+              <path d="M18 28 Q25 25 30 30" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+              <path d="M34 34 Q40 38 46 32" stroke="white" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="logo-text">MapQuiz</div>
+            <div class="logo-tag" data-i18n="menu_title">El juego de geografía mundial</div>
+          </div>
+        </div>
+        <p class="menu-subtitle" data-i18n="menu_subtitle">Pon a prueba tu conocimiento geográfico.</p>
+        <p class="menu-tags" data-i18n="menu_tags">Banderas · Capitales · Población</p>
+      </div>
+
+      <div class="menu-section">
+        <h2 id="lbl-modo" data-i18n="choose_mode">Elige un modo de juego</h2>
+        <div class="modo-grid">
+          <div class="modo-card" id="modo-banderas" data-modo="banderas">
+            <div class="modo-card-main"><span class="modo-emoji">🚩</span><div><div class="modo-nombre" data-i18n="mode_banderas">Banderas</div><div class="modo-desc" data-i18n="mode_banderas_desc">Identifica el país por su bandera</div></div><span class="modo-arrow">▶</span></div>
+            <div class="formato-inline-wrap"><div class="formato-inline"><button class="formato-pill active" data-formato="clasico" data-i18n="fmt_clasico">⏱️ Clásico</button><button class="formato-pill" data-formato="supervivencia" data-i18n="fmt_supervivencia">❤️ Supervivencia</button><button class="formato-pill" data-formato="contrareloj" data-i18n="fmt_contrareloj">⚡ Contra Reloj</button></div></div>
+          </div>
+          <div class="modo-card" id="modo-capitales" data-modo="capitales">
+            <div class="modo-card-main"><span class="modo-emoji">🏛️</span><div><div class="modo-nombre" data-i18n="mode_capitales">Capitales</div><div class="modo-desc" data-i18n="mode_capitales_desc">Encuentra la capital del país</div></div><span class="modo-arrow">▶</span></div>
+            <div class="formato-inline-wrap"><div class="formato-inline"><button class="formato-pill active" data-formato="clasico" data-i18n="fmt_clasico">⏱️ Clásico</button><button class="formato-pill" data-formato="supervivencia" data-i18n="fmt_supervivencia">❤️ Supervivencia</button><button class="formato-pill" data-formato="contrareloj" data-i18n="fmt_contrareloj">⚡ Contra Reloj</button></div></div>
+          </div>
+          <div class="modo-card" id="modo-poblacion" data-modo="poblacion">
+            <div class="modo-card-main"><span class="modo-emoji">👥</span><div><div class="modo-nombre" data-i18n="mode_poblacion">Población</div><div class="modo-desc" data-i18n="mode_poblacion_desc">¿Qué país tiene más habitantes?</div></div><span class="modo-arrow">▶</span></div>
+            <div class="formato-inline-wrap"><div class="formato-inline"><button class="formato-pill active" data-formato="clasico" data-i18n="fmt_clasico">⏱️ Clásico</button><button class="formato-pill" data-formato="supervivencia" data-i18n="fmt_supervivencia">❤️ Supervivencia</button><button class="formato-pill" data-formato="contrareloj" data-i18n="fmt_contrareloj">⚡ Contra Reloj</button></div></div>
+          </div>
+          <div class="modo-card" id="modo-banderas-inverso" data-modo="banderas_inverso">
+            <div class="modo-card-main"><span class="modo-emoji">🔄</span><div><div class="modo-nombre" data-i18n="mode_inverso">Banderas Inverso</div><div class="modo-desc" data-i18n="mode_inverso_desc">Identifica la bandera por el nombre</div></div><span class="modo-arrow">▶</span></div>
+            <div class="formato-inline-wrap"><div class="formato-inline"><button class="formato-pill active" data-formato="clasico" data-i18n="fmt_clasico">⏱️ Clásico</button><button class="formato-pill" data-formato="supervivencia" data-i18n="fmt_supervivencia">❤️ Supervivencia</button><button class="formato-pill" data-formato="contrareloj" data-i18n="fmt_contrareloj">⚡ Contra Reloj</button></div></div>
+          </div>
+          <div class="modo-card modo-card-idiomas" id="modo-idiomas" data-modo="idiomas" tabindex="0" role="button">
+            <div class="modo-card-main"><span class="modo-emoji">🗣️</span><div><div class="modo-nombre" data-i18n="mode_idiomas">Idiomas</div><div class="modo-desc" data-i18n="mode_idiomas_desc">Reconoce idiomas por escritura</div></div><span class="modo-arrow idiomas-badge" data-i18n="mode_idiomas_badge">✨ Nuevo</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-section">
+        <h2 id="lbl-region" data-i18n="filter_region">Filtrar por región</h2>
+        <div class="region-grid">
+          <button class="region-pill selected" data-region="mundo" id="region-mundo" data-i18n="region_mundo"> Todo el mundo</button>
+          <button class="region-pill" data-region="america_norte" id="region-america-norte" data-i18n="region_america_norte"> América del Norte</button>
+          <button class="region-pill" data-region="america_sur" id="region-america-sur" data-i18n="region_america_sur">🌎 América del Sur</button>
+          <button class="region-pill" data-region="europa" id="region-europa" data-i18n="region_europa">🌍 Europa</button>
+          <button class="region-pill" data-region="asia" id="region-asia" data-i18n="region_asia">🌏 Asia</button>
+          <button class="region-pill" data-region="africa" id="region-africa" data-i18n="region_africa">🌍 África</button>
+          <button class="region-pill" data-region="oceania" id="region-oceania" data-i18n="region_oceania"> Oceanía</button>
+        </div>
+      </div>
+      <div class="menu-footer">
+        <button id="btn-wordle-menu" class="btn btn-primary wordle-menu-btn" data-i18n="wordle_btn">🌍 GeoWordle del Día</button>
+      </div>
+    </main>
+
+    <aside class="menu-right-col">
+      <button id="acc-right-btn" class="mobile-accordion-trigger" aria-expanded="false">
+        <span data-i18n="menu_right_title">🌍 País del Día · Top 3 · Stats</span><span class="acc-chevron">▼</span>
+      </button>
+      <div id="acc-right-body" class="mobile-accordion-body">
+        <div id="panel-pais-dia" class="side-panel glass">
+          <h3 class="panel-header" data-i18n="country_day">☀️ País del Día</h3>
+          <div style="display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;">
+            <img id="pd-bandera" src="" alt="" style="max-width:120px;border-radius:8px;box-shadow:var(--shadow);" />
+            <div id="pd-nombre" style="font-family:var(--ff-head);font-weight:700;font-size:1.1rem;"></div>
+            <div id="pd-capital" style="font-size:.85rem;color:var(--text-2);"></div>
+            <div id="pd-poblacion" style="font-size:.85rem;color:var(--text-2);"></div>
+          </div>
+        </div>
+        <div id="panel-curiosidades" class="side-panel glass">
+          <h3 class="panel-header" data-i18n="did_you_know">💡 ¿Sabías que...?</h3>
+          <p id="curiosidad-texto" style="font-size:.88rem;color:var(--text-2);line-height:1.5;font-style:italic;"></p>
+        </div>
+        <div class="side-panel glass">
+          <h3 class="panel-header" data-i18n="top3">🏆 Top 3</h3>
+          <div id="mini-ranking-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+        <div class="side-panel glass">
+          <h3 class="panel-header" data-i18n="your_stats">📊 Tus Estadísticas</h3>
+          <div class="quick-stats">
+            <div class="qstat"><div id="qs-partidas" class="qstat-val">0</div><div class="qstat-lbl" data-i18n="stat_partidas">Partidas</div></div>
+            <div class="qstat"><div id="qs-aciertos" class="qstat-val">0</div><div class="qstat-lbl" data-i18n="stat_aciertos">Aciertos</div></div>
+            <div class="qstat"><div id="qs-best" class="qstat-val">0</div><div class="qstat-lbl" data-i18n="stat_mejor">Mejor</div></div>
+            <div class="qstat"><div id="qs-racha" class="qstat-val">0</div><div class="qstat-lbl" data-i18n="stat_racha">Racha</div></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ═══ PANTALLA JUEGO ══ -->
+<section id="screen-game" class="screen">
+  <div class="hud">
+    <div class="hud-left">
+      <button id="btn-salir-juego" class="btn-icon-toggle" aria-label="Salir">✕</button>
+<button id="btn-mute-game" class="btn-mute-toggle-game" aria-label="Silenciar">🔊</button>      <span id="game-modo-label" style="font-size:.8rem;color:var(--text-muted);font-weight:600;"></span>
+    </div>
+    <div class="hud-right">
+      <div class="streak-display" id="hud-streak"><span class="streak-fire">🔥</span><span id="streak-num">0</span></div>
+      <div class="lives-display" id="hud-lives"></div>
+      <div class="score-display" id="hud-score">0</div>
+    </div>
+  </div>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar"><div id="progress-fill" class="progress-fill" style="width:0%"></div></div>
+    <div id="progress-label" class="progress-label">0 / 10</div>
+  </div>
+  <div class="game-area">
+    <div class="timer-wrap">
+      <div class="timer-bar"><div id="timer-fill" class="timer-fill"></div></div>
+      <div id="timer-num" class="timer-num">15</div>
+    </div>
+    <div id="game-area-content"></div>
+  </div>
+</section>
+
+<!-- ═══ PANTALLA RESULTADOS ═══ -->
+<section id="screen-results" class="screen">
+  <div class="results-header">
+    <div class="results-emoji" id="res-emoji">🏆</div>
+    <h1 class="results-title" id="res-title"></h1>
+    <p class="results-sub" id="res-sub"></p>
+    <p id="res-modo" style="font-size:.85rem;color:var(--text-muted);margin-top:4px;"></p>
+  </div>
+  <div class="score-big">
+    <div class="score-big-val" id="res-score-val">0</div>
+    <div class="score-big-lbl" data-i18n="res_score_label">puntos totales</div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-val" id="res-stat-aciertos">0/10</div><div class="stat-lbl" data-i18n="stat_aciertos">Aciertos</div></div>
+    <div class="stat-card"><div class="stat-val" id="res-stat-pct">0%</div><div class="stat-lbl" data-i18n="stat_precision">Precisión</div></div>
+    <div class="stat-card"><div class="stat-val" id="res-stat-racha">0</div><div class="stat-lbl" data-i18n="stat_racha_max">Racha máxima 🔥</div></div>
+    <div class="stat-card"><div class="stat-val" id="res-stat-puntaje">0</div><div class="stat-lbl" data-i18n="stat_mejor_puntaje">Mejor puntaje</div></div>
+  </div>
+  <div class="save-score-form">
+    <h3 data-i18n="save_title">💾 Guardar en clasificación</h3>
+    <p style="font-size:.85rem;color:var(--text-2);" data-i18n="save_subtitle">¡Introduce tu nombre!</p>
+    <input id="input-nombre" type="text" maxlength="20" data-i18n-placeholder="name_placeholder" placeholder="Tu nombre aquí..." />
+    <button id="btn-guardar" class="btn btn-primary" data-i18n="save_btn_txt">Guardar puntaje</button>
+    <div id="msg-guardado" style="display:none;padding:10px;border-radius:var(--r-md);background:rgba(45,212,160,.1);color:var(--success);font-size:.88rem;text-align:center;"></div>
+  </div>
+  <div id="history-accordion" class="history-accordion">
+    <button id="btn-toggle-history" class="accordion-trigger"><span data-i18n="review_answers">🔍 Revisar respuestas</span><span class="chevron">▼</span></button>
+    <div id="history-content" class="accordion-content" style="max-height:0;"><ul id="history-list" class="history-list"></ul></div>
+  </div>
+  <div class="menu-footer" style="margin-top:12px;">
+    <button id="btn-jugar-de-nuevo" class="btn btn-primary" data-i18n="play_again_txt">🔄 Jugar de nuevo</button>
+    <div class="menu-links">
+      <button id="btn-ranking-results" class="btn btn-ghost btn-sm" data-i18n="see_ranking_btn"> Clasificación</button>
+      <button id="btn-cambiar-modo" class="btn btn-ghost btn-sm" data-i18n="back_menu_game">🏠 Menú principal</button>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ PANTALLA GEOWORDLE ═══ -->
+<section id="screen-wordle" class="screen">
+  <div class="wordle-header">
+    <button id="btn-salir-wordle" class="btn btn-ghost btn-sm" data-i18n="wordle_back">🏠 Volver</button>
+    <div class="wordle-title-wrap"><div class="wordle-title">🌍 GeoWordle</div><div class="wordle-subtitle" data-i18n="wordle_subtitle">Adivina el país del día</div></div>
+    <button id="btn-wordle-stats" class="btn btn-ghost btn-sm" data-i18n="wordle_stats_btn">📊 Stats</button>
+  </div>
+  <div class="wordle-intentos-wrap">
+    <span id="wordle-intentos-label" class="wordle-intentos-label" data-i18n="wordle_attempts">4 intentos restantes</span>
+    <div class="wordle-dots"><div class="wordle-dot"></div><div class="wordle-dot"></div><div class="wordle-dot"></div><div class="wordle-dot"></div></div>
+  </div>
+  <div class="wordle-pistas-grid">
+    <div id="pista-continente" class="pista-card"><div class="pista-icon">🌍</div><div id="pista-label-continente" class="pista-label" data-i18n="wordle_hint_continent">Continente</div><div id="pista-val-continente" class="pista-valor">?</div></div>
+    <div id="pista-poblacion" class="pista-card"><div class="pista-icon">👥</div><div id="pista-label-poblacion" class="pista-label" data-i18n="wordle_hint_pop">Población</div><div id="pista-val-poblacion" class="pista-valor">?</div></div>
+    <div id="pista-capital" class="pista-card"><div class="pista-icon">🏙️</div><div id="pista-label-capital" class="pista-label" data-i18n="wordle_hint_capital">Capital</div><div id="pista-val-capital" class="pista-valor">?</div></div>
+    <div id="pista-vecinos" class="pista-card"><div class="pista-icon">️</div><div id="pista-label-vecinos" class="pista-label" data-i18n="wordle_hint_neighbors">Vecinos</div><div id="pista-val-vecinos" class="pista-valor">?</div></div>
+  </div>
+  <div id="wordle-input-section" class="wordle-input-section">
+    <div class="wordle-search-wrap">
+      <input id="wordle-input" type="text" data-i18n-placeholder="wordle_input_ph" placeholder="Escribe un país..." autocomplete="off" />
+      <button id="btn-wordle-adivinar" class="btn btn-primary" data-i18n="wordle_guess_btn">Adivinar →</button>
+    </div>
+    <ul id="wordle-autocomplete" class="wordle-autocomplete" role="listbox"></ul>
+  </div>
+  <div id="wordle-dist-hint" class="wordle-dist-hint">
+    <span class="wordle-dist-hint-icon">📍</span>
+    <div class="wordle-dist-hint-text"><strong data-i18n="dist_hint_title">¿Qué significa la distancia?</strong> <span data-i18n="dist_hint_body">Es la distancia en línea recta hasta el país correcto.</span></div>
+  </div>
+  <div id="wordle-historial" class="wordle-historial"></div>
+  <div id="wordle-resultado" class="wordle-resultado" style="display:none;">
+    <div id="wordle-res-emoji" class="wordle-resultado-emoji">🎉</div>
+    <div id="wordle-res-titulo" class="wordle-resultado-titulo"></div>
+    <div id="wordle-res-sub" class="wordle-resultado-sub"></div>
+    <img id="wordle-res-bandera" class="wordle-res-bandera" alt="" />
+    <div class="wordle-racha-stats">
+      <div class="wordle-racha-item"><div id="wstat-jugados" class="wordle-racha-val">0</div><div class="wordle-racha-lbl" data-i18n="played">Jugados</div></div>
+      <div class="wordle-racha-item"><div id="wstat-ganados" class="wordle-racha-val">0%</div><div class="wordle-racha-lbl" data-i18n="won">Ganados</div></div>
+      <div class="wordle-racha-item"><div id="wstat-racha" class="wordle-racha-val">0</div><div class="wordle-racha-lbl" data-i18n="streak_current">Racha</div></div>
+      <div class="wordle-racha-item"><div id="wstat-max" class="wordle-racha-val">0</div><div class="wordle-racha-lbl" data-i18n="streak_max">Máx 🔥</div></div>
+    </div>
+    <div class="wordle-proximo"><span data-i18n="wordle_next">🕐 Próximo en:</span> <strong id="wordle-countdown">--:--:--</strong></div>
+  </div>
+</section>
+
+<!-- ═══ PANTALLA ATLAS ═══ -->
+<section id="screen-atlas" class="screen">
+  <div class="atlas-header">
+    <div class="atlas-header-top">
+      <button id="btn-salir-atlas" class="btn btn-ghost btn-sm" data-i18n="atlas_back">← Volver</button>
+      <h1 class="atlas-title" data-i18n="atlas_title">Atlas Geográfico</h1>
+      <div class="atlas-header-spacer"></div>
+    </div>
+    <p class="atlas-sub" data-i18n="atlas_subtitle">Explora banderas, capitales y poblaciones.</p>
+  </div>
+  <div class="atlas-controls glass">
+    <div class="search-input-wrap"><span class="search-icon">🔍</span><input id="atlas-search" type="text" data-i18n-placeholder="atlas_search" placeholder="Buscar por país o capital..." /></div>
+    <select id="atlas-filter-region" class="atlas-select">
+      <option value="mundo" data-i18n="atlas_filter_all">Todas</option>
+      <option value="america_norte" data-i18n="atlas_filter_norte">🌎 América del Norte</option>
+      <option value="america_sur" data-i18n="atlas_filter_sur">🌎 América del Sur</option>
+      <option value="europa" data-i18n="atlas_filter_europa">🌍 Europa</option>
+      <option value="asia" data-i18n="atlas_filter_asia"> Asia</option>
+      <option value="africa" data-i18n="atlas_filter_africa">🌍 África</option>
+      <option value="oceania" data-i18n="atlas_filter_oceania">🌏 Oceanía</option>
+    </select>
+  </div>
+  <div class="atlas-container"><div id="atlas-grid" class="atlas-grid"></div></div>
+</section>
+
 <script src="js/data.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/game.js"></script>
 <script src="js/wordle.js"></script>
 <script src="js/idiomas.js"></script>
 <script src="js/main.js"></script>
-
 </body>
 </html>

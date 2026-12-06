@@ -1,14 +1,12 @@
 // ============================================================
 //  MAP QUIZ — Almacenamiento (local + ranking compartido en la nube)
 // ============================================================
-
 const STORAGE_KEYS = {
   RANKING_LOCAL:    'mq_ranking_local',
   RANKING_CLOUD:    'mq_ranking_cloud_cache',
   RANKING_CLOUD_TS: 'mq_ranking_cloud_ts',
   STATS:            'mq_stats',
 };
-
 const CLOUD_CONFIG = {
   BIN_ID:  '6a593334da38895dfe67bacb',
   API_KEY: '$2a$10$s3VSeizWonolyP.4JvAIl.0X0vqX6g4TA64ILwl.xP4t1oAl.Cne2',
@@ -29,8 +27,7 @@ const RANKING_VERSION = '2';
   }
 })();
 
-// ── NUBE ──────────────────────────────────────────────────────
-
+// ── NUBE ─────────────────────────────────────────────────────
 async function subirRankingNube(ranking) {
   if (!CLOUD_ENABLED) return false;
   try {
@@ -68,7 +65,6 @@ async function descargarRankingNube() {
 }
 
 // ── LOCAL ─────────────────────────────────────────────────────
-
 function obtenerRankingLocal() {
   const raw = localStorage.getItem(STORAGE_KEYS.RANKING_LOCAL);
   return raw ? JSON.parse(raw) : [];
@@ -79,11 +75,11 @@ function guardarRankingLocal(ranking) {
 }
 
 // ── API PÚBLICA ───────────────────────────────────────────────
-
 async function guardarPuntaje({ nombre, puntaje, modo, region, aciertos, total }) {
+  const locale = (typeof currentLang !== 'undefined' && currentLang === 'en') ? 'en-US' : 'es-ES';
   const nuevaEntrada = {
     nombre, puntaje, modo, region, aciertos, total,
-    fecha: new Date().toLocaleDateString('es-ES'),
+    fecha: new Date().toLocaleDateString(locale),
   };
   let ranking = obtenerRankingLocal();
   if (CLOUD_ENABLED) {
@@ -130,8 +126,6 @@ async function obtenerRankingPorModoAsync(modo) {
 }
 
 // ── ESTADÍSTICAS ─────────────────────────────────────────────
-
-/** Obtiene las estadísticas del jugador. */
 function obtenerEstadisticas() {
   const raw = localStorage.getItem(STORAGE_KEYS.STATS);
   const defaults = {
@@ -149,7 +143,6 @@ function obtenerEstadisticas() {
   return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
 }
 
-/** Actualiza las estadísticas tras una partida. */
 function actualizarEstadisticas({ modo, region, aciertos, total, racha, puntaje }) {
   const stats = obtenerEstadisticas();
   stats.totalPartidas++;
@@ -157,29 +150,21 @@ function actualizarEstadisticas({ modo, region, aciertos, total, racha, puntaje 
   stats.totalPreguntas += total;
   if (racha   > stats.rachaMaxima)  stats.rachaMaxima  = racha;
   if (puntaje > stats.mejorPuntaje) stats.mejorPuntaje = puntaje;
-
-  // Progreso por modo
   if (!stats.porModo[modo]) stats.porModo[modo] = { aciertos: 0, preguntas: 0 };
   stats.porModo[modo].aciertos  += aciertos;
   stats.porModo[modo].preguntas += total;
-
-  // Progreso por región
   if (region && region !== 'mundo') {
     if (!stats.porRegion) stats.porRegion = {};
     if (!stats.porRegion[region]) stats.porRegion[region] = { aciertos: 0, total: 0 };
     stats.porRegion[region].aciertos += aciertos;
     stats.porRegion[region].total    += total;
   } else if (region === 'mundo') {
-    // Si jugó "todo el mundo" sumar a todas las regiones con peso proporcional
-    // Simplificado: solo registrar como global
     if (!stats.porRegion) stats.porRegion = {};
   }
-
   localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(stats));
 }
 
-/** Limpia todos los datos guardados. */
 function limpiarDatos() {
-  localStorage.removeItem(STORAGE_KEYS.RANKING);
+  localStorage.removeItem(STORAGE_KEYS.RANKING_LOCAL);
   localStorage.removeItem(STORAGE_KEYS.STATS);
 }

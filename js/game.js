@@ -1,263 +1,193 @@
 // ============================================================
-//  MAP QUIZ — Motor del juego
+//  MAP QUIZ — Motor de juego
 // ============================================================
 
 const CONFIG = {
-  PREGUNTAS_POR_PARTIDA: 10,
-  VIDAS_INICIALES:       3,
-  TIEMPO_POR_PREGUNTA:   15,   // segundos
-  PUNTOS_BASE:           100,
-  PUNTOS_TIEMPO_MAX:     50,   // bonus máx. por velocidad
-  PUNTOS_RACHA:          25,   // por cada nivel de racha (racha ≥ 2)
-  OPCIONES:              4,    // opciones en banderas / capitales
+  TIEMPO_POR_PREGUNTA: 15,
+  VIDAS_INICIALES: 3,
+  PUNTOS_BASE: 100,
+  BONUS_RACHA: 50,
+  TOTAL_PREGUNTAS_CLASICO: 10,
+  TIEMPO_CONTRA_RELOJ: 60,
 };
 
-// ─────────────────────────────────────────────────────────────
 class MapQuizGame {
-  constructor(modo, region, formato = 'clasico') {
-    this.modo    = modo;
-    this.region  = region;
-    this.formato = formato; // 'clasico', 'supervivencia', 'contrareloj'
-    this.pool    = getPaisesPorRegion(region);   // países disponibles
-
-    // Estado
-    this.preguntaActual  = 0;
-    this.vidas           = CONFIG.VIDAS_INICIALES;
-    this.puntaje         = 0;
-    this.racha           = 0;
-    this.rachaMaxima     = 0;
-    this.aciertos        = 0;
-    this.historial       = [];   // { correcto, paisCorrecto, tiempoRestante, puntos }
-
-    this.timerInterval   = null;
-    this.tiempoRestante  = formato === 'contrareloj' ? 60 : CONFIG.TIEMPO_POR_PREGUNTA;
-    this.respondida      = false;
-
-    this.pregunta        = null;   // pregunta generada actualmente
+  constructor(modo, region, formato) {
+    this.modo = modo;
+    this.region = region;
+    this.formato = formato;
+    this.pool = getPaisesPorRegion(region);
+    this.puntaje = 0;
+    this.vidas = CONFIG.VIDAS_INICIALES;
+    this.racha = 0;
+    this.rachaMax = 0;
+    this.aciertos = 0;
+    this.preguntaActual = 0;
+    this.totalPreguntas = formato === 'clasico' ? CONFIG.TOTAL_PREGUNTAS_CLASICO : Infinity;
+    this.terminado = false;
+    this.respondida = false;
+    this.pregunta = null;
+    this.historial = [];
+    this.timerInterval = null;
+    this.tiempoRestante = CONFIG.TIEMPO_POR_PREGUNTA;
+    this.tiempoGlobal = CONFIG.TIEMPO_CONTRA_RELOJ;
   }
 
-  // ── Getters útiles ─────────────────────────────────────────
-
-  get totalPreguntas() { 
-    if (this.formato === 'clasico') return CONFIG.PREGUNTAS_POR_PARTIDA;
-    return Infinity; 
-  }
-  
-  get terminado() { 
-    if (this.formato === 'clasico') {
-      return this.preguntaActual >= CONFIG.PREGUNTAS_POR_PARTIDA || this.vidas <= 0;
-    }
-    if (this.formato === 'supervivencia') {
-      return this.vidas <= 0;
-    }
-    if (this.formato === 'contrareloj') {
-      return this.tiempoRestante <= 0;
-    }
-    return false;
-  }
-  
-  get porcentaje() { 
-    return Math.round((this.aciertos / Math.max(this.preguntaActual, 1)) * 100); 
-  }
-
-  // ── Generación de preguntas ────────────────────────────────
-
-  /** Genera la siguiente pregunta según el modo de juego. */
   generarPregunta() {
     this.respondida = false;
-    if (this.modo === 'banderas')         return this._preguntaBanderas();
-    if (this.modo === 'capitales')        return this._preguntaCapitales();
-    if (this.modo === 'poblacion')        return this._preguntaPoblacion();
-    if (this.modo === 'banderas_inverso') return this._preguntaBanderasInverso();
+    switch(this.modo) {
+      case 'banderas': return this._preguntaBanderas();
+      case 'capitales': return this._preguntaCapitales();
+      case 'poblacion': return this._preguntaPoblacion();
+      case 'banderas_inverso': return this._preguntaBanderasInverso();
+      default: return this._preguntaBanderas();
+    }
+  }
+
+  _getOpciones(correcto, n, extractor) {
+    const pool = this.pool.filter(p => p.id !== correcto.id);
+    const opts = muestraAleatoria(pool, n);
+    return opts.map(extractor || (p => getNombrePais(p)));
   }
 
   _preguntaBanderas() {
-    const correcto   = muestraAleatoria(this.pool, 1)[0];
-    const incorrectos = this._getOpciones(correcto, 3, p => p.nombre);
-    const opciones   = mezclar([correcto.nombre, ...incorrectos]);
+    const correcto = muestraAleatoria(this.pool, 1)[0];
+    const incorrectos = this._getOpciones(correcto, 3, p => getNombrePais(p));
+    const opciones = mezclar([getNombrePais(correcto), ...incorrectos]);
     this.pregunta = {
-      tipo:        'banderas',
-      texto:       '¿De qué país es esta bandera?',
-      display:     correcto.code,
-      correcto:    correcto.nombre,
-      opciones,
-      pais:        correcto,
+      tipo: 'banderas',
+      texto: currentLang === 'en' ? 'Which country does this flag belong to?' : '¿De qué país es esta bandera?',
+      display: correcto.code,
+      correcto: getNombrePais(correcto),
+      opciones, pais: correcto
     };
     return this.pregunta;
   }
 
   _preguntaCapitales() {
-    const correcto   = muestraAleatoria(this.pool, 1)[0];
-    const incorrectos = this._getOpciones(correcto, 3, p => p.capital);
-    const opciones   = mezclar([correcto.capital, ...incorrectos]);
+    const correcto = muestraAleatoria(this.pool, 1)[0];
+    const incorrectos = this._getOpciones(correcto, 3, p => getNombreCapital(p));
+    const opciones = mezclar([getNombreCapital(correcto), ...incorrectos]);
     this.pregunta = {
-      tipo:     'capitales',
-      texto:    `¿Cuál es la capital de ${correcto.nombre}?`,
-      display:  correcto.code,
-      correcto: correcto.capital,
-      opciones,
-      pais:     correcto,
+      tipo: 'capitales',
+      texto: currentLang === 'en' ? `What is the capital of ${getNombrePais(correcto)}?` : `¿Cuál es la capital de ${getNombrePais(correcto)}?`,
+      display: correcto.code,
+      correcto: getNombreCapital(correcto),
+      opciones, pais: correcto
     };
     return this.pregunta;
   }
 
   _preguntaPoblacion() {
     const [pA, pB] = muestraAleatoria(this.pool, 2);
-    const mayorPob  = pA.poblacion > pB.poblacion ? pA : pB;
+    const mayor = pA.poblacion > pB.poblacion ? pA : pB;
     this.pregunta = {
-      tipo:      'poblacion',
-      texto:     '¿Cuál país tiene mayor población?',
-      display:   null,
-      correcto:  mayorPob.nombre,
-      opciones:  [pA, pB],   // objetos completos para mostrar banderas
-      pais:      mayorPob,
+      tipo: 'poblacion',
+      texto: currentLang === 'en' ? 'Which country has a larger population?' : '¿Cuál país tiene mayor población?',
+      display: null,
+      correcto: getNombrePais(mayor),
+      opciones: [pA, pB], pais: mayor
     };
     return this.pregunta;
   }
 
   _preguntaBanderasInverso() {
-    const correcto   = muestraAleatoria(this.pool, 1)[0];
+    const correcto = muestraAleatoria(this.pool, 1)[0];
     const incorrectos = this._getOpciones(correcto, 3, p => p.code);
-    const opciones   = mezclar([correcto.code, ...incorrectos]);
+    const opciones = mezclar([correcto.code, ...incorrectos]);
     this.pregunta = {
-      tipo:        'banderas_inverso',
-      texto:       `¿Cuál es la bandera de ${correcto.nombre}?`,
-      display:     null,
-      correcto:    correcto.code,
-      opciones,
-      pais:        correcto,
+      tipo: 'banderas_inverso',
+      texto: currentLang === 'en' ? `Which is the flag of ${getNombrePais(correcto)}?` : `¿Cuál es la bandera de ${getNombrePais(correcto)}?`,
+      display: null,
+      correcto: correcto.code,
+      opciones, pais: correcto
     };
     return this.pregunta;
   }
 
-  /**
-   * Genera n respuestas incorrectas distintas al país correcto.
-   * Intenta mantener la misma región; si no hay suficientes, amplía al pool global.
-   */
-  _getOpciones(correcto, n, valorFn) {
-    const mismRegion = this.pool.filter(p => p.id !== correcto.id);
-    const global     = PAISES.filter(p => p.id !== correcto.id);
-    const fuente     = mismRegion.length >= n ? mismRegion : global;
-    return muestraAleatoria(fuente, n).map(valorFn);
-  }
-
-  // ── Respuesta del jugador ──────────────────────────────────
-
-  /**
-   * Procesa la respuesta del jugador.
-   * @param {string} opcion — la opción seleccionada
-   * @returns {{ correcto: boolean, puntos: number, racha: number, vidas: number }}
-   */
   responder(opcion) {
-    if (this.respondida) return null;
+    if (this.respondida) return { correcto: false, puntos: 0 };
     this.respondida = true;
-
-    if (this.formato !== 'contrareloj') {
-      this.detenerTimer();
-    }
-
-    const correcto = opcion === this.pregunta.correcto;
-
+    this.detenerTimer();
+    const esCorrecto = opcion === this.pregunta.correcto;
     let puntos = 0;
-    if (correcto) {
-      // Puntos base + bonus de tiempo + bonus de racha
-      let bonusTiempo = 0;
-      if (this.formato === 'contrareloj') {
-        this.tiempoRestante += 2;
-        if (this.tiempoRestante > 99) this.tiempoRestante = 99;
-      } else {
-        bonusTiempo = Math.floor((this.tiempoRestante / CONFIG.TIEMPO_POR_PREGUNTA) * CONFIG.PUNTOS_TIEMPO_MAX);
-      }
-
-      this.racha++;
-      if (this.racha > this.rachaMaxima) this.rachaMaxima = this.racha;
-      const bonusRacha = this.racha >= 2 ? Math.min(this.racha - 1, 5) * CONFIG.PUNTOS_RACHA : 0;
-      puntos = CONFIG.PUNTOS_BASE + bonusTiempo + bonusRacha;
-      this.puntaje += puntos;
+    if (esCorrecto) {
       this.aciertos++;
-
-      // En supervivencia, regalar 1 vida cada 10 aciertos (hasta un máx de 3 vidas)
-      if (this.formato === 'supervivencia' && this.aciertos % 10 === 0) {
-        if (this.vidas < CONFIG.VIDAS_INICIALES) {
-          this.vidas++;
-        }
-      }
+      this.racha++;
+      if (this.racha > this.rachaMax) this.rachaMax = this.racha;
+      puntos = CONFIG.PUNTOS_BASE + (this.racha > 1 ? CONFIG.BONUS_RACHA * (this.racha - 1) : 0);
+      if (this.formato === 'contrareloj') this.tiempoGlobal += 3;
+      this.puntaje += puntos;
     } else {
       this.racha = 0;
-      if (this.formato === 'contrareloj') {
-        this.tiempoRestante -= 5;
-        if (this.tiempoRestante < 0) this.tiempoRestante = 0;
-      } else {
-        this.vidas--;
-      }
+      if (this.formato !== 'contrareloj') this.vidas--;
     }
-
     this.historial.push({
-      correcto,
-      paisCorrecto: this.pregunta.pais,
-      tiempoRestante: this.tiempoRestante,
-      puntos,
       preguntaTexto: this.pregunta.texto,
       opcionSeleccionada: opcion,
-      respuestaCorrecta: this.pregunta.correcto
+      respuestaCorrecta: this.pregunta.correcto,
+      correcto: esCorrecto
     });
-
     this.preguntaActual++;
-    return { correcto, puntos, racha: this.racha, vidas: this.vidas };
+    this._verificarFin();
+    return { correcto: esCorrecto, puntos };
   }
 
-  /** Marca la pregunta como incorrecta por tiempo agotado. */
   tiempoAgotado() {
-    return this.responder('__tiempo_agotado__');
+    if (this.respondida) return { correcto: false, puntos: 0 };
+    this.respondida = true;
+    this.detenerTimer();
+    this.racha = 0;
+    if (this.formato !== 'contrareloj') this.vidas--;
+    this.historial.push({
+      preguntaTexto: this.pregunta.texto,
+      opcionSeleccionada: '__tiempo_agotado__',
+      respuestaCorrecta: this.pregunta.correcto,
+      correcto: false
+    });
+    this.preguntaActual++;
+    this._verificarFin();
+    return { correcto: false, puntos: 0 };
   }
 
-  // ── Timer ──────────────────────────────────────────────────
+  _verificarFin() {
+    if (this.formato === 'clasico' && this.preguntaActual >= this.totalPreguntas) this.terminado = true;
+    if (this.formato !== 'contrareloj' && this.vidas <= 0) this.terminado = true;
+  }
 
-  /** Inicia el temporizador; llama onTick(seg) y onExpire() al vencer. */
-  iniciarTimer(onTick, onExpire) {
+  iniciarTimer(onTick, onTimeout) {
+    this.detenerTimer();
     if (this.formato === 'contrareloj') {
-      if (this.timerInterval) return; // ya está corriendo
+      this.tiempoRestante = this.tiempoGlobal;
       this.timerInterval = setInterval(() => {
-        this.tiempoRestante--;
-        if (this.tiempoRestante < 0) this.tiempoRestante = 0;
-        onTick(this.tiempoRestante);
-        if (this.tiempoRestante <= 0) {
-          this.detenerTimer();
-          onExpire();
-        }
+        this.tiempoGlobal--;
+        this.tiempoRestante = this.tiempoGlobal;
+        onTick(this.tiempoGlobal);
+        if (this.tiempoGlobal <= 0) { this.detenerTimer(); this.terminado = true; onTimeout(); }
       }, 1000);
     } else {
       this.tiempoRestante = CONFIG.TIEMPO_POR_PREGUNTA;
+      onTick(this.tiempoRestante);
       this.timerInterval = setInterval(() => {
         this.tiempoRestante--;
         onTick(this.tiempoRestante);
-        if (this.tiempoRestante <= 0) {
-          this.detenerTimer();
-          onExpire();
-        }
+        if (this.tiempoRestante <= 0) { this.detenerTimer(); onTimeout(); }
       }, 1000);
     }
   }
 
   detenerTimer() {
-    clearInterval(this.timerInterval);
-    this.timerInterval = null;
+    if (this.timerInterval) { clearInterval(this.timerInterval); this.timerInterval = null; }
   }
 
-  // ── Resumen final ──────────────────────────────────────────
-
   obtenerResumen() {
+    const total = this.formato === 'clasico' ? CONFIG.TOTAL_PREGUNTAS_CLASICO : this.preguntaActual;
     return {
-      modo:        this.modo,
-      region:      this.region,
-      formato:     this.formato,
-      puntaje:     this.puntaje,
-      aciertos:    this.aciertos,
-      total:       this.formato === 'clasico' ? CONFIG.PREGUNTAS_POR_PARTIDA : this.preguntaActual,
-      vidas:       this.vidas,
-      racha:       this.rachaMaxima,
-      porcentaje:  this.porcentaje,
-      historial:   this.historial,
+      puntaje: this.puntaje, aciertos: this.aciertos, total,
+      porcentaje: total > 0 ? Math.round((this.aciertos / total) * 100) : 0,
+      racha: this.rachaMax, vidas: this.vidas,
+      modo: this.modo, region: this.region, formato: this.formato,
+      historial: this.historial
     };
   }
 }
