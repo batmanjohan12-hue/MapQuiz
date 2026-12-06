@@ -72,3 +72,16 @@ falsos, y el respaldo local mostrará el último ranking bueno.
 - [ ] `API_KEY` actualizada
 - [ ] `CLOUD_AUTH_HEADER` cambiado a `X-Access-Key`
 - [ ] Partida de prueba guardada y visible tras recargar
+
+## Decisión (6/12/2026)
+
+Se decidió **mantener la cuenta y el bin actuales** y asumir el riesgo: el peor
+caso es que alguien vacíe la clasificación, algo que el respaldo local mitiga
+parcialmente.
+
+Regla práctica: **no usar esta cuenta de JSONBin para nada más** (ni datos
+personales, ni otros proyectos), porque su Master Key ya es pública y no se
+puede revocar.
+
+Si en el futuro el ranking pasa a ser importante, aplicar el plan de arriba.
+
