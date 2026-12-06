@@ -161,12 +161,26 @@ function inicializarPanelesLaterales() {
           list.innerHTML = '<div style="color:var(--text-muted);font-size:.9rem;text-align:center;padding:10px 0;">' + t('no_players') + '</div>';
           return;
         }
-        list.innerHTML = top3.map((entry, i) => {
+        list.innerHTML = '';
+        top3.forEach((entry, i) => {
           const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉';
-          return '<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg-2);padding:8px 12px;border-radius:var(--r-sm);">' +
-            '<div style="display:flex;gap:8px;align-items:center;"><span style="font-size:1.1rem;">' + medal + '</span><span style="font-weight:600;font-size:.95rem;">' + entry.nombre + '</span></div>' +
-            '<span style="font-family:var(--ff-head);font-weight:700;color:var(--accent);">' + entry.puntaje.toLocaleString('es-ES') + ' pts</span></div>';
-        }).join('');
+          const fila = document.createElement('div');
+          fila.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:var(--bg-2);padding:8px 12px;border-radius:var(--r-sm);';
+          const izq = document.createElement('div');
+          izq.style.cssText = 'display:flex;gap:8px;align-items:center;';
+          const medalla = document.createElement('span');
+          medalla.style.fontSize = '1.1rem';
+          medalla.textContent = medal;
+          const nombre = document.createElement('span');
+          nombre.style.cssText = 'font-weight:600;font-size:.95rem;';
+          nombre.textContent = entry.nombre;
+          izq.append(medalla, nombre);
+          const puntos = document.createElement('span');
+          puntos.style.cssText = 'font-family:var(--ff-head);font-weight:700;color:var(--accent);';
+          puntos.textContent = Number(entry.puntaje).toLocaleString('es-ES') + ' pts';
+          fila.append(izq, puntos);
+          list.appendChild(fila);
+        });
       }).catch(() => {
         list.innerHTML = '<div style="color:var(--text-muted);font-size:.9rem;text-align:center;padding:10px 0;">' + t('no_players') + '</div>';
       });
@@ -777,7 +791,20 @@ function renderizarRanking(modo) {
       const posLabel = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i+1}`;
       const modoInfo = { emoji: MODOS[entry.modo]?.emoji || '🗣️', label: tModo(entry.modo) };
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td class="rank-pos ${i===0?'gold':i===1?'silver':i===2?'bronze':''}">${posLabel}</td><td class="rank-nombre">${entry.nombre}</td><td class="rank-puntaje">${entry.puntaje.toLocaleString(locale)}</td><td class="rank-modo">${modoInfo.emoji} ${modoInfo.label}</td><td style="font-size:.75rem;color:var(--text-muted)">${entry.fecha}</td>`;
+      const celdas = [
+        { clase: 'rank-pos ' + (i===0?'gold':i===1?'silver':i===2?'bronze':''), texto: posLabel },
+        { clase: 'rank-nombre', texto: entry.nombre },
+        { clase: 'rank-puntaje', texto: Number(entry.puntaje).toLocaleString(locale) },
+        { clase: 'rank-modo', texto: `${modoInfo.emoji} ${modoInfo.label}` },
+        { clase: '', texto: entry.fecha || '', estilo: 'font-size:.75rem;color:var(--text-muted)' },
+      ];
+      celdas.forEach(({ clase, texto, estilo }) => {
+        const td = document.createElement('td');
+        if (clase) td.className = clase;
+        if (estilo) td.style.cssText = estilo;
+        td.textContent = texto;
+        tr.appendChild(td);
+      });
       tbody.appendChild(tr);
     });
   });
