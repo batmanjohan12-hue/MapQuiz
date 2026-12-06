@@ -115,7 +115,14 @@ async function descargarRankingNube() {
     if (!res.ok) return null;
     const data = await res.json();
     const ranking = normalizarRanking(data?.record?.ranking);
-    if (!ranking.length) return null;
+    if (!ranking.length) {
+      // El bin está vacío o corrupto: usamos el último ranking bueno conocido.
+      const respaldo = localStorage.getItem(STORAGE_KEYS.RANKING_CLOUD);
+      if (respaldo) {
+        try { return normalizarRanking(JSON.parse(respaldo)); } catch(e) { /* respaldo corrupto */ }
+      }
+      return null;
+    }
     localStorage.setItem(STORAGE_KEYS.RANKING_CLOUD, JSON.stringify(ranking));
     localStorage.setItem(STORAGE_KEYS.RANKING_CLOUD_TS, String(Date.now()));
     return ranking;
