@@ -6,32 +6,68 @@ const WORDLE_MAX_INTENTOS = 4;
 const WORDLE_STORAGE_KEY = 'mq_wordle_estado';
 const WORDLE_STATS_KEY = 'mq_wordle_stats';
 
+// Una sola definición de "día" para el país, el estado guardado y la cuenta atrás.
+// Antes se mezclaban fecha local y UTC y el Wordle cambiaba a destiempo.
+function getDiaActual(fecha = new Date()) {
+  const y = fecha.getFullYear();
+  const m = String(fecha.getMonth() + 1).padStart(2, '0');
+  const d = String(fecha.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function getPaisDelDia() {
   const paises = PAISES.filter(p => p.region !== 'Global');
-  const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
+  const hoy = new Date();
+  // Aritmética en UTC sobre la fecha local: evita saltos de un día con el cambio de hora.
+  const dayOfYear = Math.floor(
+    (Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - Date.UTC(hoy.getFullYear(), 0, 0)) / 86400000
+  );
   return paises[dayOfYear % paises.length];
 }
 
 let wordleEstado = { dia: '', intentosFallados: 0, intentosNombres: [], terminado: false, gano: false };
 
 function cargarEstadoDia() {
-  const hoyUTC = new Date().toISOString().slice(0, 10);
+  const hoy = getDiaActual();
   const raw = localStorage.getItem(WORDLE_STORAGE_KEY);
   if (raw) {
     try {
       const estado = JSON.parse(raw);
-      if (estado.dia === hoyUTC) { wordleEstado = estado; return; }
+      if (estado && estado.dia === hoy) {
+        wordleEstado = {
+          dia: hoy,
+          intentosFallados: Math.max(0, Math.min(WORDLE_MAX_INTENTOS, Math.trunc(Number(estado.intentosFallados) || 0))),
+          intentosNombres: Array.isArray(estado.intentosNombres)
+            ? estado.intentosNombres.filter(n => typeof n === 'string').slice(0, WORDLE_MAX_INTENTOS)
+            : [],
+          terminado: Boolean(estado.terminado),
+          gano: Boolean(estado.gano),
+        };
+        return;
+      }
     } catch(e) {}
   }
-  wordleEstado = { dia: hoyUTC, intentosFallados: 0, intentosNombres: [], terminado: false, gano: false };
+  wordleEstado = { dia: hoy, intentosFallados: 0, intentosNombres: [], terminado: false, gano: false };
 }
 
 function guardarEstadoDia() { localStorage.setItem(WORDLE_STORAGE_KEY, JSON.stringify(wordleEstado)); }
 
 function getWordleStats() {
+  const defaults = { jugados: 0, ganados: 0, rachaActual: 0, rachaMaxima: 0 };
   const raw = localStorage.getItem(WORDLE_STATS_KEY);
-  if (raw) { try { return JSON.parse(raw); } catch(e) {} }
-  return { jugados: 0, ganados: 0, rachaActual: 0, rachaMaxima: 0 };
+  if (!raw) return defaults;
+  try {
+    const guardado = JSON.parse(raw);
+    if (!guardado || typeof guardado !== 'object') return defaults;
+    const stats = { ...defaults };
+    ['jugados', 'ganados', 'rachaActual', 'rachaMaxima'].forEach(k => {
+      const n = Math.trunc(Number(guardado[k]));
+      stats[k] = Number.isFinite(n) && n >= 0 ? n : 0;
+    });
+    return stats;
+  } catch(e) {
+    return defaults;
+  }
 }
 
 function actualizarWordleStats(gano) {
@@ -56,7 +92,8 @@ function calcularDistanciaKm(pais1, pais2) {
 
 function formatearDistancia(km) {
   if (km === null) return '';
-  if (km === 0) return '📍 ¡Aquí!';
+  if (km === 0) return currentLang === 'en' ? '📍 Here!' : '📍 ¡Aquí!';
+  if (currentLang === 'en') return `📍 ${Math.round(km).toLocaleString('en-US')} km`;
   if (km < 1000) return `📍 ${km.toLocaleString('es-ES')} km`;
   return `📍 ${(km/1000).toFixed(1).replace('.',',')} mil km`;
 }
@@ -91,14 +128,21 @@ function renderDots() {
 function renderPistas() {
   const pais = getPaisDelDia();
   const f = wordleEstado.intentosFallados;
-  document.getElementById('pista-val-continente').textContent = getRegionLabel(pais.region);
-  document.getElementById('pista-continente').classList.add('visible');
-  if (f >= 1) { document.getElementById('pista-val-poblacion').textContent = getPoblacionRango(pais.poblacion); document.getElementById('pista-poblacion').classList.add('visible'); }
-  if (f >= 2) { document.getElementById('pista-val-capital').textContent = getNombreCapital(pais); document.getElementById('pista-capital').classList.add('visible'); }
+  const pista = (valorId, hintId, visible, texto) => {
+    const valor = document.getElementById(valorId);
+    const hint = document.getElementById(hintId);
+    if (valor && texto !== undefined) valor.textContent = texto;
+    if (hint) hint.classList.toggle('visible', visible);
+  };
+
+  pista('pista-val-continente', 'pista-continente', true, getRegionLabel(pais.region));
+  pista('pista-val-poblacion', 'pista-poblacion', f >= 1, f >= 1 ? getPoblacionRango(pais.poblacion) : '');
+  pista('pista-val-capital', 'pista-capital', f >= 2, f >= 2 ? getNombreCapital(pais) : '');
   if (f >= 3) {
     const vec = (VECINOS[pais.nombre] || []).map(n => { const p = PAISES.find(x => x.nombre === n); return p ? getNombrePais(p) : n; });
-    document.getElementById('pista-val-vecinos').textContent = vec.length > 0 ? vec.slice(0,4).join(', ') : (typeof t === 'function' ? t('wordle_no_vecinos') : 'Ninguno');
-    document.getElementById('pista-vecinos').classList.add('visible');
+    pista('pista-val-vecinos', 'pista-vecinos', true, vec.length > 0 ? vec.slice(0,4).join(', ') : (typeof t === 'function' ? t('wordle_no_vecinos') : 'Ninguno'));
+  } else {
+    pista('pista-val-vecinos', 'pista-vecinos', false, '');
   }
 }
 
@@ -186,25 +230,33 @@ function mostrarResultadoWordle(gano, stats) {
   iniciarCountdown();
 }
 
+let wordleCountdownInterval = null;
 function iniciarCountdown() {
+  if (wordleCountdownInterval) clearInterval(wordleCountdownInterval);
   const update = () => {
-    const now = new Date(); const tomorrow = new Date(now); tomorrow.setUTCHours(24,0,0,0);
+    const now = new Date();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const diff = tomorrow - now;
     const h = Math.floor(diff/3600000); const m = Math.floor((diff%3600000)/60000); const s = Math.floor((diff%60000)/1000);
     const el = $('wordle-countdown'); if(el) el.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
   };
-  update(); setInterval(update, 1000);
+  update();
+  wordleCountdownInterval = setInterval(update, 1000);
 }
 
 // ── AUTOCOMPLETE ─
 let acIndex = -1;
 function renderAutocomplete(query) {
   const lista = $('wordle-autocomplete'); acIndex = -1;
+  if (!lista) return;
   if (!query || query.length < 1) { lista.innerHTML=''; lista.classList.remove('open'); return; }
   const q = typeof normalizarTexto === 'function' ? normalizarTexto(query) : query.toLowerCase();
+  if (!q) { lista.innerHTML=''; lista.classList.remove('open'); return; }
   const matches = PAISES.filter(p => {
-    if (p.alias) return p.alias.some(a => (typeof normalizarTexto==='function'?normalizarTexto(a):a.toLowerCase()).startsWith(q));
-    return (typeof normalizarTexto==='function'?normalizarTexto(p.nombre):p.nombre.toLowerCase()).startsWith(q);
+    const nombres = typeof nombresBuscablesPais === 'function'
+      ? nombresBuscablesPais(p)
+      : [typeof normalizarTexto === 'function' ? normalizarTexto(p.nombre) : p.nombre.toLowerCase()];
+    return nombres.some(n => n.startsWith(q));
   }).slice(0, 8);
   if (!matches.length) { lista.innerHTML=''; lista.classList.remove('open'); return; }
   lista.innerHTML = '';

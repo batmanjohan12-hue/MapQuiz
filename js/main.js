@@ -28,19 +28,26 @@ function normalizarTexto(texto) {
   return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 }
 
+function nombresBuscablesPais(pais) {
+  if (!pais) return [];
+  const nombres = [pais.nombre, pais.nombreEn];
+  if (typeof TRADUCCIONES_PAISES !== 'undefined') nombres.push(TRADUCCIONES_PAISES[pais.nombre]);
+  if (Array.isArray(pais.alias)) nombres.push(...pais.alias);
+  return [...new Set(nombres.filter(Boolean).map(normalizarTexto))];
+}
+
 function buscarPaisPorInput(input) {
   if (!input) return null;
   const inputNorm = normalizarTexto(input);
-  return PAISES.find(p => {
-    if (normalizarTexto(p.nombre) === inputNorm) return true;
-    if (p.nombreEn && normalizarTexto(p.nombreEn) === inputNorm) return true;
-    if (p.alias && Array.isArray(p.alias)) {
-      return p.alias.some(alias => normalizarTexto(alias) === inputNorm);
-    }
-    if (normalizarTexto(p.nombre).includes(inputNorm)) return true;
-    if (p.nombreEn && normalizarTexto(p.nombreEn).includes(inputNorm)) return true;
-    return false;
-  });
+  if (!inputNorm) return null;
+
+  // 1) Coincidencia exacta (español, inglés o alias).
+  const exacto = PAISES.find(p => nombresBuscablesPais(p).includes(inputNorm));
+  if (exacto) return exacto;
+
+  // 2) Prefijo, pero solo con 2+ letras: "a" no debería valer como país.
+  if (inputNorm.length < 2) return null;
+  return PAISES.find(p => nombresBuscablesPais(p).some(n => n.startsWith(inputNorm)));
 }
 
 function getNombrePais(pais) {
@@ -110,6 +117,11 @@ function actualizarMuteUI() {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 function mostrarScreen(nombre) {
+  // Al salir del Wordle no hace falta seguir actualizando su cuenta atrás.
+  if (nombre !== 'wordle' && typeof wordleCountdownInterval !== 'undefined' && wordleCountdownInterval) {
+    clearInterval(wordleCountdownInterval);
+    wordleCountdownInterval = null;
+  }
   Object.values(screens).forEach(s => s.classList.remove('active'));
   screens[nombre].classList.add('active');
   window.scrollTo(0, 0);
@@ -190,9 +202,10 @@ function inicializarPanelesLaterales() {
 
 function actualizarQuickStats() {
   const stats = obtenerEstadisticas();
+  const locale = currentLang === 'en' ? 'en-US' : 'es-ES';
   $('qs-partidas').textContent = stats.totalPartidas;
   $('qs-aciertos').textContent = stats.totalAciertos;
-  $('qs-best').textContent = stats.mejorPuntaje.toLocaleString('es-ES');
+  $('qs-best').textContent = stats.mejorPuntaje.toLocaleString(locale);
   $('qs-racha').textContent = stats.rachaMaxima;
 }
 
@@ -236,13 +249,15 @@ function actualizarWordleWidget() {
   if (elHoy) {
     const WORDLE_STORAGE_KEY = 'mq_wordle_estado';
     const raw = localStorage.getItem(WORDLE_STORAGE_KEY);
-    const hoyUTC = new Date().toISOString().slice(0, 10);
+    const hoy = typeof getDiaActual === 'function'
+      ? getDiaActual()
+      : new Date().toISOString().slice(0, 10);
     let jugadoHoy = false;
     let ganoHoy = false;
     if (raw) {
       try {
         const estado = JSON.parse(raw);
-        if (estado.dia === hoyUTC && estado.terminado) { jugadoHoy = true; ganoHoy = estado.gano; }
+        if (estado.dia === hoy && estado.terminado) { jugadoHoy = true; ganoHoy = estado.gano; }
       } catch(e) {}
     }
     if (jugadoHoy) {
@@ -409,6 +424,7 @@ function detenerJuegoActual() {
 
 function iniciarJuego(modo, region) {
   detenerJuegoActual();
+  _ultimoSubModoIdiomas = null;
   juegoActual = new MapQuizGame(modo, region, formatoSeleccionado);
   puntajeGuardado = false;
   mostrarScreen('game');
@@ -417,6 +433,7 @@ function iniciarJuego(modo, region) {
 }
 
 function siguientePregunta() {
+  if (!juegoActual) return;
   if (juegoActual.terminado) { setTimeout(mostrarResultados, 600); return; }
   const pregunta = juegoActual.generarPregunta();
   renderizarPregunta(pregunta);
@@ -493,18 +510,19 @@ function renderizarOpcionesPoblacion(pregunta, area) {
 }
 
 function procesarRespuesta(opcion, btnClicado) {
-  if (juegoActual.respondida) return;
-  const resultado = juegoActual.responder(opcion);
+  const juego = juegoActual;
+  if (!juego || juego.respondida) return;
+  const resultado = juego.responder(opcion);
   const correcto = resultado.correcto;
-  const esPoblacion = juegoActual.pregunta.tipo === 'poblacion';
+  const esPoblacion = juego.pregunta.tipo === 'poblacion';
   const selector = esPoblacion ? '.pop-btn' : '.opt-btn';
   document.querySelectorAll(selector).forEach(btn => {
     btn.disabled = true;
     const valor = btn.dataset.valor;
-    if (valor === juegoActual.pregunta.correcto) {
+    if (valor === juego.pregunta.correcto) {
       btn.classList.add('correct');
       if (esPoblacion) {
-        const paisObj = juegoActual.pregunta.opciones.find(p => getNombrePais(p) === valor);
+        const paisObj = juego.pregunta.opciones.find(p => getNombrePais(p) === valor);
         if (paisObj) {
           const popSpan = document.createElement('div');
           popSpan.style.marginTop = '8px';
@@ -526,24 +544,30 @@ function procesarRespuesta(opcion, btnClicado) {
     mostrarToast(t('toasts_wrong') + ' 💔', 'wrong', 900);
   }
   actualizarHUD(resultado);
-  setTimeout(() => { siguientePregunta(); }, correcto ? 1200 : 1600);
+  actualizarProgreso();
+  setTimeout(() => { if (juegoActual === juego) siguientePregunta(); }, correcto ? 1200 : 1600);
 }
 
 function onTiempoAgotado() {
-  if (juegoActual.respondida) return;
+  const juego = juegoActual;
+  if (!juego || juego.respondida) return;
   playSound('timeout');
-  const resultado = juegoActual.tiempoAgotado();
-  const esPoblacion = juegoActual.pregunta.tipo === 'poblacion';
+  const resultado = juego.tiempoAgotado();
+  const esPoblacion = juego.pregunta.tipo === 'poblacion';
   const selector = esPoblacion ? '.pop-btn' : '.opt-btn';
   document.querySelectorAll(selector).forEach(btn => {
     btn.disabled = true;
-    if (btn.dataset.valor === juegoActual.pregunta.correcto) btn.classList.add('correct');
+    if (btn.dataset.valor === juego.pregunta.correcto) btn.classList.add('correct');
     else btn.classList.add('dim');
   });
   const timeoutMsg = currentLang === 'en' ? '⏰ Time\'s up!' : '⏰ ¡Tiempo agotado!';
   mostrarToast(timeoutMsg, 'wrong', 1000);
   actualizarHUD(resultado);
-  setTimeout(() => { if (juegoActual.terminado) mostrarResultados(); else siguientePregunta(); }, 1600);
+  actualizarProgreso();
+  setTimeout(() => {
+    if (juegoActual !== juego) return;
+    if (juego.terminado) mostrarResultados(); else siguientePregunta();
+  }, 1600);
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -624,6 +648,9 @@ function actualizarProgreso() {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 function mostrarResultados() {
+  if (!juegoActual || juegoActual._resultadosMostrados) return;
+  juegoActual._resultadosMostrados = true;
+  juegoActual.detenerTimer();
   const r = juegoActual.obtenerResumen();
   puntajeGuardado = false;
   const statsPrevia = obtenerEstadisticas();
@@ -680,6 +707,7 @@ function mostrarResultados() {
   });
   $('input-nombre').value = nombreJugador || '';
   $('btn-guardar').disabled = false;
+  $('btn-guardar').textContent = t('save_btn_txt');
   $('msg-guardado').style.display = 'none';
   mostrarScreen('results');
   animarNumero($('res-score-val'), 0, r.puntaje, 800);
@@ -689,9 +717,10 @@ function mostrarResultadosConResumen(r) {
   puntajeGuardado = false;
   const statsPrevia = obtenerEstadisticas();
   const mejorPuntajePrevio = statsPrevia.mejorPuntaje;
+  actualizarEstadisticas(r);
   const pct = r.porcentaje;
   let emoji, titulo, sub;
-  if (pct === 100) { emoji=''; titulo=t('res_perfecto'); sub=t('res_id_perfecto_sub'); }
+  if (pct === 100) { emoji='🏆'; titulo=t('res_perfecto'); sub=t('res_id_perfecto_sub'); }
   else if (pct >= 80) { emoji='🌟'; titulo=t('res_excelente'); sub=t('res_id_excelente_sub'); }
   else if (pct >= 60) { emoji='👏'; titulo=t('res_bien'); sub=t('res_id_bien_sub'); }
   else if (pct >= 40) { emoji='🙂'; titulo=t('res_mejorar'); sub=t('res_id_mejorar_sub'); }
@@ -709,7 +738,11 @@ function mostrarResultadosConResumen(r) {
   if (pct === 100 || r.puntaje > mejorPuntajePrevio) {
     playVictorySound();
     if (typeof confetti === 'function') confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
-  } else { playVictorySound(); }
+  } else if (pct < 40) {
+    playDefeatSound();
+  } else {
+    playVictorySound();
+  }
   const historyList = $('history-list');
   historyList.innerHTML = '';
   const histContent = $('history-content');
@@ -726,6 +759,7 @@ function mostrarResultadosConResumen(r) {
   });
   $('input-nombre').value = nombreJugador || '';
   $('btn-guardar').disabled = false;
+  $('btn-guardar').textContent = t('save_btn_txt');
   $('msg-guardado').style.display = 'none';
   mostrarScreen('results');
   animarNumero($('res-score-val'), 0, r.puntaje, 800);
@@ -775,15 +809,19 @@ $('btn-cambiar-modo').addEventListener('click', () => { detenerJuegoActual(); mo
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 let rankingModoActual = 'todos';
+let rankingPeticion = 0;
 function abrirRanking() { $('ranking-modal').classList.add('open'); renderizarRanking(rankingModoActual); }
 function cerrarRanking() { $('ranking-modal').classList.remove('open'); }
 function renderizarRanking(modo) {
   rankingModoActual = modo;
+  const peticion = ++rankingPeticion;
   document.querySelectorAll('.tab-btn').forEach(btn => { btn.classList.toggle('active', btn.dataset.tab === modo); });
   const tbody = $('ranking-tbody');
   const locale = currentLang === 'en' ? 'en-US' : 'es-ES';
   tbody.innerHTML = `<tr><td colspan="5" class="ranking-empty">${t('rank_loading')}</td></tr>`;
   obtenerRankingAsync().then(ranking => {
+    // Si el usuario cambió de pestaña mientras cargaba, ignoramos esta respuesta.
+    if (peticion !== rankingPeticion) return;
     const datos = ranking.filter(e => e.modo === modo || modo === 'todos');
     tbody.innerHTML = '';
     if (!datos.length) { tbody.innerHTML = `<tr><td colspan="5" class="ranking-empty">${t('rank_empty')}</td></tr>`; return; }
@@ -834,7 +872,7 @@ function mostrarPuntosFlotantes(puntos, btn) {
   el.className = 'float-points';
   el.textContent = `+${puntos}`;
   el.style.left = (rect.left + rect.width / 2) + 'px';
-  el.style.top = (rect.top - 10 + window.scrollY) + 'px';
+  el.style.top = (rect.top - 10) + 'px';
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 950);
 }
@@ -1011,7 +1049,7 @@ const I18N = {
     mode_idiomas_badge: '✨ New',
     fmt_clasico: '⏱️ Classic', fmt_supervivencia: '❤️ Survival', fmt_contrareloj: '⚡ Time Attack',
     region_mundo: '🌍 Whole world', region_america_norte: '🌎 North America',
-    region_america_sur: ' South America', region_europa: '🌍 Europe',
+    region_america_sur: '🌎 South America', region_europa: '🌍 Europe',
     region_asia: '🌏 Asia', region_africa: '🌍 Africa', region_oceania: '🌏 Oceania',
     your_progress: '🗺️ Your Progress', geowordle_lbl: '🌍 GeoWordle',
     play_today: '🎯 Play today\'s GeoWordle',
@@ -1088,7 +1126,7 @@ const I18N = {
     rank_empty: '🌍 No records yet!<br>Be the first to save your score.',
     atlas_empty: '🔍 No countries matched your search.',
     saving: 'Saving... ⏳',
-    saved_pos: '✅ Saved! You\'re #{pos} on the global leaderboard ',
+    saved_pos: '✅ Saved! You\'re #{pos} on the global leaderboard 🏆',
     saved_ok: '✅ Score saved successfully!',
     correct_hist: '✓ Correct', wrong_hist: '✗ Incorrect',
     back_menu_game: '🏠 Main menu', see_ranking_btn: '🏆 Leaderboard',
@@ -1219,6 +1257,9 @@ function aplicarIdioma() {
   const btnRankingRes = $('btn-ranking-results');
   if (btnRankingRes) { const span = btnRankingRes.querySelector('[data-i18n]') || btnRankingRes; span.textContent = t('see_ranking_btn'); }
   document.querySelectorAll('.lang-item').forEach(btn => { btn.classList.toggle('active', btn.dataset.lang === currentLang); });
+  // Estos textos los genera el estado del Wordle, no una traducción fija.
+  if (typeof actualizarWordleWidget === 'function') actualizarWordleWidget();
+  if (typeof renderDots === 'function') renderDots();
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1287,7 +1328,6 @@ function inicializarOptionsMenu() {
       currentLang = btn.dataset.lang;
       localStorage.setItem('mq_lang', currentLang);
       aplicarIdioma();
-      inicializarPanelesLaterales();
       inicializarPanelesLaterales();
     });
   });

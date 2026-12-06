@@ -106,7 +106,7 @@ class MapQuizGame {
   }
 
   responder(opcion) {
-    if (this.respondida) return { correcto: false, puntos: 0 };
+    if (this.respondida || !this.pregunta) return { correcto: false, puntos: 0 };
     this.respondida = true;
     this.detenerTimer();
     const esCorrecto = opcion === this.pregunta.correcto;
@@ -134,7 +134,7 @@ class MapQuizGame {
   }
 
   tiempoAgotado() {
-    if (this.respondida) return { correcto: false, puntos: 0 };
+    if (this.respondida || !this.pregunta) return { correcto: false, puntos: 0 };
     this.respondida = true;
     this.detenerTimer();
     this.racha = 0;
@@ -159,6 +159,7 @@ class MapQuizGame {
     this.detenerTimer();
     if (this.formato === 'contrareloj') {
       this.tiempoRestante = this.tiempoGlobal;
+      onTick(this.tiempoRestante);
       this.timerInterval = setInterval(() => {
         this.tiempoGlobal--;
         this.tiempoRestante = this.tiempoGlobal;
@@ -181,7 +182,10 @@ class MapQuizGame {
   }
 
   obtenerResumen() {
-    const total = this.formato === 'clasico' ? CONFIG.TOTAL_PREGUNTAS_CLASICO : this.preguntaActual;
+    // Si el jugador pierde todas las vidas antes de la pregunta 10, el total
+    // debe ser las preguntas realmente jugadas, no 10 (si no, el % y las
+    // estadísticas se hundían injustamente).
+    const total = Math.max(this.preguntaActual, 1);
     return {
       puntaje: this.puntaje, aciertos: this.aciertos, total,
       porcentaje: total > 0 ? Math.round((this.aciertos / total) * 100) : 0,

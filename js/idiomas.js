@@ -326,11 +326,8 @@ class IdiomasGame {
     const correcto = disponibles[Math.floor(Math.random() * disponibles.length)];
     this.usados.add(correcto.id);
 
-    const incorrectos = IDIOMAS
-      .filter(i => i.id !== correcto.id)
-      .sort(() => Math.random() - 0.5)
-      .slice(0, 3);
-    const opciones = [correcto, ...incorrectos].sort(() => Math.random() - 0.5);
+    const incorrectos = mezclar(IDIOMAS.filter(i => i.id !== correcto.id)).slice(0, 3);
+    const opciones = mezclar([correcto, ...incorrectos]);
 
     const idx = Math.floor(Math.random() * correcto.muestras.length);
     this.pregunta = {
@@ -344,7 +341,7 @@ class IdiomasGame {
   }
 
   responder(idiomaId) {
-    if (this.respondida) return null;
+    if (this.respondida || !this.pregunta) return null;
     this.respondida = true;
     this.detenerTimer();
 
@@ -417,6 +414,7 @@ class IdiomasGame {
 let synth = window.speechSynthesis || null;
 let vozCargada = false;
 let ultimaUtterance = null;
+let speakTimeoutId = null;
 
 function cargarVoces() {
   if (!synth) return Promise.resolve([]);
@@ -432,8 +430,11 @@ function cargarVoces() {
 
 function hablar(texto, codigoIdioma, onEnd) {
   if (!synth) { if (onEnd) onEnd(); return; }
+  if (speakTimeoutId) clearTimeout(speakTimeoutId);
   synth.cancel();
-  setTimeout(() => {
+  speakTimeoutId = setTimeout(() => {
+    speakTimeoutId = null;
+    if (!synth) { if (onEnd) onEnd(); return; }
     const utter = new SpeechSynthesisUtterance(texto);
     utter.lang = codigoIdioma;
     utter.rate = 0.9;
@@ -452,6 +453,7 @@ function hablar(texto, codigoIdioma, onEnd) {
 }
 
 function detenerAudio() {
+  if (speakTimeoutId) { clearTimeout(speakTimeoutId); speakTimeoutId = null; }
   if (synth) synth.cancel();
 }
 
@@ -524,23 +526,26 @@ function renderizarPreguntaIdioma(pregunta) {
       setTimeout(() => { if (reproduciendo) resetBtn(); }, 8000);
     };
     btnPlay.addEventListener('click', reproducir);
-    setTimeout(reproducir, 500);
+    setTimeout(() => {
+      if (idiomasJuego && btnPlay && btnPlay.isConnected) reproducir();
+    }, 500);
   }
 }
 
 // ── PROCESAR RESPUESTA ────────────────────────────────────────
 function procesarRespuestaIdioma(idiomaId, btnClicado) {
-  if (!idiomasJuego || idiomasJuego.respondida) return;
+  const juego = idiomasJuego;
+  if (!juego || juego.respondida) return;
   detenerAudio();
 
-  const resultado = idiomasJuego.responder(idiomaId);
+  const resultado = juego.responder(idiomaId);
   if (!resultado) return;
   const correcto = resultado.correcto;
 
   // Feedback visual en botones
   document.querySelectorAll('.opt-btn.idioma-opt-btn').forEach(btn => {
     btn.disabled = true;
-    if (btn.dataset.valor === idiomasJuego.pregunta.correcto.id) {
+    if (btn.dataset.valor === juego.pregunta.correcto.id) {
       btn.classList.add('correct');
     } else if (btn === btnClicado && !correcto) {
       btn.classList.add('wrong');
@@ -555,20 +560,20 @@ function procesarRespuestaIdioma(idiomaId, btnClicado) {
     mostrarPuntosFlotantes(resultado.puntos, btnClicado);
   } else {
     playSound('wrong');
-    const nombreCorrecto = nombreIdiomaUI(idiomasJuego.pregunta.correcto);
+    const nombreCorrecto = nombreIdiomaUI(juego.pregunta.correcto);
     mostrarToast((esIngles() ? 'It was ' : 'Era ') + nombreCorrecto + ' 💔', 'wrong', 1200);
   }
 
   actualizarHUDIdiomas(resultado);
 
   setTimeout(() => {
-    if (!idiomasJuego) return;
-    if (idiomasJuego.terminado) {
+    if (idiomasJuego !== juego) return;
+    if (juego.terminado) {
       mostrarResultadosIdiomas();
     } else {
-      const pregunta = idiomasJuego.generarPregunta();
+      const pregunta = juego.generarPregunta();
       renderizarPreguntaIdioma(pregunta);
-      idiomasJuego.iniciarTimer(
+      juego.iniciarTimer(
         seg => actualizarTimer(seg),
         () => onTiempoAgotadoIdioma()
       );
@@ -577,14 +582,15 @@ function procesarRespuestaIdioma(idiomaId, btnClicado) {
 }
 
 function onTiempoAgotadoIdioma() {
-  if (!idiomasJuego || idiomasJuego.respondida) return;
+  const juego = idiomasJuego;
+  if (!juego || juego.respondida) return;
   detenerAudio();
   playSound('timeout');
-  idiomasJuego.tiempoAgotado();
+  juego.tiempoAgotado();
 
   document.querySelectorAll('.opt-btn.idioma-opt-btn').forEach(btn => {
     btn.disabled = true;
-    if (btn.dataset.valor === idiomasJuego.pregunta.correcto.id) {
+    if (btn.dataset.valor === juego.pregunta.correcto.id) {
       btn.classList.add('correct');
     } else {
       btn.classList.add('dim');
@@ -595,13 +601,13 @@ function onTiempoAgotadoIdioma() {
   actualizarHUDIdiomas({ correcto: false, puntos: 0, racha: 0 });
 
   setTimeout(() => {
-    if (!idiomasJuego) return;
-    if (idiomasJuego.terminado) {
+    if (idiomasJuego !== juego) return;
+    if (juego.terminado) {
       mostrarResultadosIdiomas();
     } else {
-      const pregunta = idiomasJuego.generarPregunta();
+      const pregunta = juego.generarPregunta();
       renderizarPreguntaIdioma(pregunta);
-      idiomasJuego.iniciarTimer(
+      juego.iniciarTimer(
         seg => actualizarTimer(seg),
         () => onTiempoAgotadoIdioma()
       );
@@ -655,14 +661,15 @@ function actualizarHUDIdiomas(resultado) {
 
 // ── RESULTADOS DE IDIOMAS ─────────────────────────────────────
 function mostrarResultadosIdiomas() {
-  if (!idiomasJuego) return;
-  idiomasJuego.detenerTimer();
+  const juego = idiomasJuego;
+  if (!juego || juego._resultadosMostrados) return;
+  juego._resultadosMostrados = true;
+  juego.detenerTimer();
   detenerAudio();
-  const resumen = idiomasJuego.obtenerResumen();
+  const resumen = juego.obtenerResumen();
   if (typeof _ultimoSubModoIdiomas !== 'undefined') {
-    _ultimoSubModoIdiomas = idiomasJuego.subModo;
+    _ultimoSubModoIdiomas = juego.subModo;
   }
-  actualizarEstadisticas(resumen);
   mostrarResultadosConResumen(resumen);
 }
 
@@ -674,6 +681,7 @@ function iniciarJuegoIdiomas(subModo) {
   cargarVoces();
 
   idiomasJuego = new IdiomasGame(subModo);
+  _ultimoSubModoIdiomas = subModo;
   puntajeGuardado = false;
   mostrarScreen('game');
 

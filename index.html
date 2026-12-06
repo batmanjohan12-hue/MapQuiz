@@ -7,7 +7,6 @@
   <meta name="description" content="Pon a prueba tu conocimiento geográfico." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%236366f1'/><stop offset='100%25' stop-color='%234f46e5'/></linearGradient></defs><circle cx='50' cy='50' r='46' fill='url(%23g)'/><path d='M30 50 Q30 30 50 30 Q70 30 70 50 Q70 70 50 70 Q30 70 30 50' fill='none' stroke='white' stroke-width='3'/><path d='M30 50 L70 50 M50 30 L50 70' stroke='white' stroke-width='2.5' stroke-linecap='round'/><circle cx='50' cy='50' r='4' fill='white'/><path d='M25 45 Q35 40 45 48' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/><path d='M55 52 Q65 58 75 50' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/></svg>" />
   <link rel="stylesheet" href="css/style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 </head>
 <body>
 
@@ -115,7 +114,7 @@
             <div class="wordle-racha-widget-item"><div id="ww-jugados" class="wordle-racha-widget-val">0</div><div class="wordle-racha-widget-lbl" data-i18n="played">Jugados</div></div>
             <div class="wordle-racha-widget-item"><div id="ww-ganados" class="wordle-racha-widget-val">0%</div><div class="wordle-racha-widget-lbl" data-i18n="won">Ganados</div></div>
           </div>
-          <button id="ww-estado-hoy" class="wordle-jugado-hoy pendiente" data-i18n="play_today">🎯 Jugar GeoWordle de hoy</button>
+          <button id="ww-estado-hoy" class="wordle-jugado-hoy pendiente">🎯 Jugar GeoWordle de hoy</button>
         </div>
       </div>
     </aside>
@@ -298,7 +297,7 @@
     <button id="btn-wordle-stats" class="btn btn-ghost btn-sm" data-i18n="wordle_stats_btn">📊 Stats</button>
   </div>
   <div class="wordle-intentos-wrap">
-    <span id="wordle-intentos-label" class="wordle-intentos-label" data-i18n="wordle_attempts">4 intentos restantes</span>
+    <span id="wordle-intentos-label" class="wordle-intentos-label">4 intentos restantes</span>
     <div class="wordle-dots"><div class="wordle-dot"></div><div class="wordle-dot"></div><div class="wordle-dot"></div><div class="wordle-dot"></div></div>
   </div>
   <div class="wordle-pistas-grid">
@@ -364,6 +363,7 @@
 <script src="js/game.js"></script>
 <script src="js/wordle.js"></script>
 <script src="js/idiomas.js"></script>
+<script src="js/confetti.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

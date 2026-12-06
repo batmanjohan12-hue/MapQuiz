@@ -29,7 +29,10 @@ const CLOUD_ENABLED = true;
 
 // ── VALIDACIÓN ───────────────────────────────────────────────
 // El ranking llega de una fuente pública: nunca nos fiamos de su forma.
-const MODOS_VALIDOS = ['banderas', 'capitales', 'poblacion', 'banderas_inverso', 'idiomas'];
+const MODOS_VALIDOS = [
+  'banderas', 'capitales', 'poblacion', 'banderas_inverso',
+  'idiomas', 'idiomas_escritura', 'idiomas_audio',
+];
 const REGIONES_VALIDAS = ['mundo', 'america_norte', 'america_sur', 'europa', 'asia', 'africa', 'oceania'];
 
 function limpiarTexto(valor, max) {
@@ -200,7 +203,6 @@ async function obtenerRankingPorModoAsync(modo) {
 
 // ── ESTADÍSTICAS ─────────────────────────────────────────────
 function obtenerEstadisticas() {
-  const raw = localStorage.getItem(STORAGE_KEYS.STATS);
   const defaults = {
     totalPartidas:  0,
     totalAciertos:  0,
@@ -212,8 +214,27 @@ function obtenerEstadisticas() {
       capitales: { aciertos: 0, preguntas: 0 },
       poblacion: { aciertos: 0, preguntas: 0 },
     },
+    porRegion: {},
   };
-  return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
+  const raw = localStorage.getItem(STORAGE_KEYS.STATS);
+  if (!raw) return defaults;
+  try {
+    const guardado = JSON.parse(raw);
+    if (!guardado || typeof guardado !== 'object') return defaults;
+    const stats = { ...defaults, ...guardado };
+    // Una caché corrupta o de una versión antigua no debe romper la app.
+    stats.porModo = (guardado.porModo && typeof guardado.porModo === 'object')
+      ? guardado.porModo : { ...defaults.porModo };
+    stats.porRegion = (guardado.porRegion && typeof guardado.porRegion === 'object')
+      ? guardado.porRegion : {};
+    ['totalPartidas', 'totalAciertos', 'totalPreguntas', 'rachaMaxima', 'mejorPuntaje'].forEach(k => {
+      const n = Math.trunc(Number(stats[k]));
+      stats[k] = Number.isFinite(n) && n >= 0 ? n : 0;
+    });
+    return stats;
+  } catch (e) {
+    return defaults;
+  }
 }
 
 function actualizarEstadisticas({ modo, region, aciertos, total, racha, puntaje }) {
@@ -223,6 +244,7 @@ function actualizarEstadisticas({ modo, region, aciertos, total, racha, puntaje 
   stats.totalPreguntas += total;
   if (racha   > stats.rachaMaxima)  stats.rachaMaxima  = racha;
   if (puntaje > stats.mejorPuntaje) stats.mejorPuntaje = puntaje;
+  if (!stats.porModo || typeof stats.porModo !== 'object') stats.porModo = {};
   if (!stats.porModo[modo]) stats.porModo[modo] = { aciertos: 0, preguntas: 0 };
   stats.porModo[modo].aciertos  += aciertos;
   stats.porModo[modo].preguntas += total;
