@@ -66,7 +66,7 @@ function getDireccion(pais1, pais2) {
   if (!c1 || !c2) return '';
   const dLat = c2[0] - c1[0]; const dLon = c2[1] - c1[1];
   if (Math.abs(dLat) < 1 && Math.abs(dLon) < 1) return '';
-  const arrows = ['⬆️','↗️','➡️','↘️','⬇️','↙️','️','↖️'];
+  const arrows = ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'];
   let angle = Math.atan2(dLon, dLat) * 180 / Math.PI;
   if (angle < 0) angle += 360;
   return arrows[Math.round(angle / 45) % 8];

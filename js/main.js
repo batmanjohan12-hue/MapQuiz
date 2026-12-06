@@ -253,6 +253,10 @@ function refrescarMenu() {
     c.querySelectorAll('.formato-pill').forEach(p => p.classList.remove('active'));
     const wrap = c.querySelector('.formato-inline-wrap');
     if (wrap) wrap.style.height = '0';
+    const fila = c.querySelector('.modo-card-main');
+    if (fila) fila.setAttribute('aria-expanded', 'false');
+    const innerFmt = c.querySelector('.formato-inline');
+    if (innerFmt) innerFmt.inert = true;
   });
 }
 
@@ -275,6 +279,7 @@ function setAlturaFormato(card, abrir) {
   const wrap = card.querySelector('.formato-inline-wrap');
   const inner = card.querySelector('.formato-inline');
   if (!wrap || !inner) return;
+  inner.inert = !abrir;
   if (abrir) {
     wrap.style.height = 'auto';
     const h = inner.scrollHeight + 'px';
@@ -289,22 +294,64 @@ function setAlturaFormato(card, abrir) {
   }
 }
 
+function iniciarDesdeTarjeta(card) {
+  const pill = card.querySelector('.formato-pill.active') || card.querySelector('.formato-pill');
+  if (!pill) return;
+  const paises = getPaisesPorRegion(regionSeleccionada);
+  if (paises.length < 4) { mostrarToast(t('toast_no_paises'), 'wrong', 2500); return; }
+  modoSeleccionado = card.dataset.modo;
+  formatoSeleccionado = pill.dataset.formato;
+  iniciarJuego(modoSeleccionado, regionSeleccionada);
+}
+
 function inicializarMenuListeners() {
   document.querySelectorAll('.modo-card').forEach(card => {
     if (card.id === 'modo-idiomas') return;
     const mainRow = card.querySelector('.modo-card-main');
     if (!mainRow) return;
-    mainRow.addEventListener('click', () => {
+
+    const nombre = card.querySelector('.modo-nombre');
+    mainRow.setAttribute('role', 'button');
+    mainRow.setAttribute('tabindex', '0');
+    mainRow.setAttribute('aria-expanded', 'false');
+    if (nombre) mainRow.setAttribute('aria-label', nombre.textContent.trim());
+
+    const formatoInner = card.querySelector('.formato-inline');
+    if (formatoInner && !card.classList.contains('selected')) formatoInner.inert = true;
+
+    const alternar = () => {
       const yaSeleccionada = card.classList.contains('selected');
       document.querySelectorAll('.modo-card').forEach(c => {
-        if (c.classList.contains('selected')) { c.classList.remove('selected'); setAlturaFormato(c, false); }
+        if (c.classList.contains('selected')) {
+          c.classList.remove('selected');
+          const fila = c.querySelector('.modo-card-main');
+          if (fila) fila.setAttribute('aria-expanded', 'false');
+          setAlturaFormato(c, false);
+        }
       });
       if (!yaSeleccionada) {
         card.classList.add('selected');
+        mainRow.setAttribute('aria-expanded', 'true');
         modoSeleccionado = card.dataset.modo;
         setAlturaFormato(card, true);
       }
+    };
+
+    mainRow.addEventListener('click', alternar);
+    mainRow.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); }
     });
+
+    const arrow = card.querySelector('.modo-arrow');
+    if (arrow) {
+      arrow.title = t('play_now');
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.addEventListener('click', e => {
+        e.stopPropagation();
+        iniciarDesdeTarjeta(card);
+      });
+    }
+
     card.querySelectorAll('.formato-pill').forEach(pill => {
       pill.addEventListener('click', e => {
         e.stopPropagation();
@@ -479,7 +526,7 @@ function onTiempoAgotado() {
     if (btn.dataset.valor === juegoActual.pregunta.correcto) btn.classList.add('correct');
     else btn.classList.add('dim');
   });
-  const timeoutMsg = currentLang === 'en' ? '⏰ Time\'s up!' : ' ¡Tiempo agotado!';
+  const timeoutMsg = currentLang === 'en' ? '⏰ Time\'s up!' : '⏰ ¡Tiempo agotado!';
   mostrarToast(timeoutMsg, 'wrong', 1000);
   actualizarHUD(resultado);
   setTimeout(() => { if (juegoActual.terminado) mostrarResultados(); else siguientePregunta(); }, 1600);
@@ -656,7 +703,7 @@ function mostrarResultadosConResumen(r) {
   if (histContent) histContent.style.maxHeight = '0px';
   if (histWrapper) histWrapper.classList.remove('open');
   const correctLabel = currentLang === 'en' ? '✓ Correct' : '✓ Correcto';
-  const wrongLabel = currentLang === 'en' ? '✗ Incorrect' : ' Incorrecto';
+  const wrongLabel = currentLang === 'en' ? '✗ Incorrect' : '✗ Incorrecto';
   r.historial.forEach((item, i) => {
     const li = document.createElement('li');
     li.className = `history-item ${item.correcto ? 'correct' : 'wrong'}`;
@@ -826,7 +873,7 @@ const I18N = {
     menu_title: 'El juego de geografía mundial',
     menu_subtitle: 'Pon a prueba tu conocimiento geográfico.',
     menu_tags: 'Banderas · Capitales · Población',
-    choose_mode: 'Elige un modo de juego', filter_region: 'Filtrar por región',
+    choose_mode: 'Elige un modo de juego', filter_region: 'Filtrar por región', play_now: 'Jugar ahora',
     wordle_btn: '🌍 GeoWordle del Día',
     mode_banderas: 'Banderas', mode_banderas_desc: 'Identifica el país por su bandera',
     mode_capitales: 'Capitales', mode_capitales_desc: 'Encuentra la capital del país',
@@ -836,9 +883,9 @@ const I18N = {
     mode_idiomas_badge: '✨ Nuevo',
     fmt_clasico: '⏱️ Clásico', fmt_supervivencia: '❤️ Supervivencia', fmt_contrareloj: '⚡ Contra Reloj',
     region_mundo: '🌍 Todo el mundo', region_america_norte: '🌎 América del Norte',
-    region_america_sur: ' América del Sur', region_europa: ' Europa',
-    region_asia: '🌏 Asia', region_africa: ' África', region_oceania: ' Oceanía',
-    your_progress: '️ Tu Progreso', geowordle_lbl: '🌍 GeoWordle',
+    region_america_sur: '🌎 América del Sur', region_europa: '🌍 Europa',
+    region_asia: '🌏 Asia', region_africa: '🌍 África', region_oceania: '🌏 Oceanía',
+    your_progress: '🗺️ Tu Progreso', geowordle_lbl: '🌍 GeoWordle',
     play_today: '🎯 Jugar GeoWordle de hoy',
     played_won: '✅ ¡Adivinaste el país de hoy!', played_lost: '❌ Ya jugaste hoy',
     country_day: '☀️ País del Día', did_you_know: '💡 ¿Sabías que...?',
@@ -856,7 +903,7 @@ const I18N = {
     atlas_subtitle: 'Explora banderas, capitales y poblaciones.',
     atlas_search: 'Buscar por país o capital...',
     atlas_filter_all: 'Todas', atlas_filter_norte: '🌎 América del Norte',
-    atlas_filter_sur: ' América del Sur', atlas_filter_europa: '🌍 Europa',
+    atlas_filter_sur: '🌎 América del Sur', atlas_filter_europa: '🌍 Europa',
     atlas_filter_asia: '🌏 Asia', atlas_filter_africa: '🌍 África',
     atlas_filter_oceania: '🌏 Oceanía', atlas_back: '← Volver',
     ranking_title: '🏆 Clasificación Global', ranking_all: 'Todos',
@@ -879,7 +926,7 @@ const I18N = {
     region_mundo_lbl: 'Todo el mundo', region_norte_lbl: 'América del Norte',
     region_sur_lbl: 'América del Sur', region_europa_lbl: 'Europa',
     region_asia_lbl: 'Asia', region_africa_lbl: 'África', region_oceania_lbl: 'Oceanía',
-    wordle_incorrect: ' Incorrecto', wordle_result_win: '¡Lo adivinaste!',
+    wordle_incorrect: '✗ Incorrecto', wordle_result_win: '¡Lo adivinaste!',
     wordle_result_lose_pre: 'Era ', wordle_result_win_sub: 'Lo lograste en {n} {intento}',
     wordle_intento_sg: 'intento', wordle_intento_pl: 'intentos',
     wordle_result_lose_sub: 'Mañana habrá un nuevo país. ¡Vuelve a intentarlo!',
@@ -898,7 +945,7 @@ const I18N = {
     res_id_bien_sub: '¡Buen trabajo con los idiomas!',
     res_id_mejorar_sub: '¡Sigue escuchando idiomas!',
     res_id_practicar: '¡A practicar!', res_id_practicar_sub: '¡Los idiomas son difíciles, no te rindas!',
-    toast_correct_pts: '¡Correcto! +{pts}', toast_timeout: '¡Tiempo! ️',
+    toast_correct_pts: '¡Correcto! +{pts}', toast_timeout: '¡Tiempo! ⏱️',
     toast_no_paises: 'No hay suficientes países en esta región',
     toast_pocos: '¡Solo hay {n} países en esa región!',
     toast_stats: '🎮 {j} jugados · ✅ {pct}% ganados · 🔥 Racha: {r}',
@@ -916,7 +963,7 @@ const I18N = {
     saved_pos: '✅ ¡Guardado! Estás en el #{pos} del ranking global 🏆',
     saved_ok: '✅ ¡Puntaje guardado con éxito!',
     correct_hist: '✓ Correcto', wrong_hist: '✗ Incorrecto',
-    back_menu_game: '🏠 Menú principal', see_ranking_btn: ' Clasificación',
+    back_menu_game: '🏠 Menú principal', see_ranking_btn: '🏆 Clasificación',
   },
   en: {
     nav: 'Navigation', atlas: 'Geography Atlas', ranking: 'Leaderboard',
@@ -927,7 +974,7 @@ const I18N = {
     menu_title: 'The world geography game',
     menu_subtitle: 'Test your geographic knowledge.',
     menu_tags: 'Flags · Capitals · Population',
-    choose_mode: 'Choose a game mode', filter_region: 'Filter by region',
+    choose_mode: 'Choose a game mode', filter_region: 'Filter by region', play_now: 'Play now',
     wordle_btn: '🌍 GeoWordle of the Day',
     mode_banderas: 'Flags', mode_banderas_desc: 'Identify the country by its flag',
     mode_capitales: 'Capitals', mode_capitales_desc: 'Find the capital of the country',
@@ -1010,7 +1057,7 @@ const I18N = {
     rank_player: 'Player', rank_points: 'Points', rank_mode: 'Mode', rank_date: 'Date',
     dist_hint_title: 'What does the distance mean?',
     dist_hint_body: 'It\'s the straight-line distance from the center of the country you chose to the correct country. The smaller, the closer you are!',
-    loading: ' Loading...', rank_loading: '⏳ Loading leaderboard...',
+    loading: '⏳ Loading...', rank_loading: '⏳ Loading leaderboard...',
     rank_empty: '🌍 No records yet!<br>Be the first to save your score.',
     atlas_empty: '🔍 No countries matched your search.',
     saving: 'Saving... ⏳',
@@ -1094,6 +1141,12 @@ function aplicarIdioma() {
     const desc = card.querySelector('.modo-desc');
     if (name) name.textContent = t(nameKey);
     if (desc) desc.textContent = t(descKey);
+    if (id !== 'modo-idiomas') {
+      const mainRow = card.querySelector('.modo-card-main');
+      if (mainRow) mainRow.setAttribute('aria-label', t(nameKey));
+      const arrow = card.querySelector('.modo-arrow');
+      if (arrow) arrow.title = t('play_now');
+    }
   });
   document.querySelectorAll('.formato-pill[data-formato="clasico"]').forEach(p => p.textContent = t('fmt_clasico'));
   document.querySelectorAll('.formato-pill[data-formato="supervivencia"]').forEach(p => p.textContent = t('fmt_supervivencia'));

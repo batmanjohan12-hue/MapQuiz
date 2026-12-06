@@ -974,3 +974,8 @@ body::after {
 .theme-submenu.open { display: flex; }
 .options-item.theme-toggle-btn .opt-arrow { margin-left: auto; font-size: .7rem; color: var(--text-muted); transition: transform .2s; }
 .options-item.theme-toggle-btn.open .opt-arrow { transform: rotate(90deg); }
+
+/* ── Accesibilidad: foco visible por teclado ── */
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.modo-card-main:focus-visible { outline: 2px solid var(--primary); outline-offset: -4px; border-radius: var(--r-lg); }
+.modo-arrow:hover { color: var(--primary); }
