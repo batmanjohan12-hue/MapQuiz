@@ -10,6 +10,9 @@ let formatoSeleccionado = 'clasico';
 let nombreJugador = '';
 let puntajeGuardado = false;
 
+// ── Versión de la aplicación (versionado semántico MAJOR.MINOR.PATCH) ──
+const APP_VERSION = '1.0.0';
+
 // ── Referencia a elementos DOM ─────────────────────────────
 const $ = id => document.getElementById(id);
 let screens = {};
@@ -1348,6 +1351,9 @@ document.addEventListener('DOMContentLoaded', () => {
   aplicarTema(savedTheme);
   currentLang = detectarIdioma();
   aplicarIdioma();
+  const versionEl = $('app-version');
+  if (versionEl) versionEl.textContent = 'v' + APP_VERSION;
+  window.MAPQUIZ_VERSION = APP_VERSION;
   inicializarOptionsMenu();
   const headerMaps = [['panel-pais-dia', 'country_day', '.panel-header'], ['panel-curiosidades', 'did_you_know', '.panel-header']];
   headerMaps.forEach(([panelId, key, sel]) => {

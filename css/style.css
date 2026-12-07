@@ -341,6 +341,14 @@ body::after {
 .qstat-val { font-family: var(--ff-head); font-size: 1.6rem; font-weight: 800; color: var(--primary); }
 .qstat-lbl { font-size: .72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .08em; }
 .menu-links { display: flex; gap: 12px; }
+.app-version {
+  font-size: .72rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  opacity: .75;
+  user-select: text;
+}
 
 #screen-game { padding: 0; justify-content: flex-start; }
 
