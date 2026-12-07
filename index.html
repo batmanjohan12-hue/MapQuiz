@@ -13,37 +13,6 @@
 <div id="feedback-toast" class="feedback-toast" role="alert" aria-live="polite"></div>
 <div id="flags-bg" class="flags-bg"></div>
 
-<!-- ═══ MODAL RANKING ═══ -->
-<div id="ranking-modal" class="modal-overlay">
-  <div class="modal">
-    <div class="modal-header">
-      <h2 data-i18n="ranking_title">🏆 Clasificación Global</h2>
-      <button class="modal-close--inline" id="btn-close-ranking" aria-label="Cerrar">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="ranking-tabs">
-        <button class="tab-btn active" data-tab="todos" data-i18n="ranking_all">Todos</button>
-        <button class="tab-btn" data-tab="banderas">🚩</button>
-        <button class="tab-btn" data-tab="capitales">🏛️</button>
-        <button class="tab-btn" data-tab="poblacion">👥</button>
-        <button class="tab-btn" data-tab="banderas_inverso">🔄</button>
-      </div>
-      <table class="ranking-table">
-        <thead><tr>
-          <th>#</th>
-          <th data-i18n="rank_player">Jugador</th>
-          <th data-i18n="rank_points">Puntos</th>
-          <th data-i18n="rank_mode">Modo</th>
-          <th data-i18n="rank_date">Fecha</th>
-        </tr></thead>
-        <tbody id="ranking-tbody">
-          <tr><td colspan="5" class="ranking-empty" data-i18n="rank_loading">Cargando...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
 <!-- ═══ MODAL IDIOMAS ═══ -->
 <div id="idiomas-modal" class="modal-overlay">
   <div class="modal">
@@ -74,10 +43,6 @@
 <button class="options-item" id="opt-atlas">
   <span class="opt-icon">🗺️</span>
   <span data-i18n="atlas">Atlas de Geografía</span>
-</button>
-<button class="options-item" id="opt-ranking">
-  <span class="opt-icon">🏆</span>
-  <span data-i18n="ranking">Clasificación</span>
 </button>
 <div class="options-divider"></div>
         <button class="options-item theme-toggle-btn" id="opt-theme-toggle">
@@ -186,13 +151,13 @@
       </div>
       <div class="menu-footer">
         <button id="btn-wordle-menu" class="btn btn-primary wordle-menu-btn" data-i18n="wordle_btn">🌍 GeoWordle del Día</button>
-        <div id="app-version" class="app-version" aria-label="Versión de MapQuiz">v1.0.0</div>
+        <div id="app-version" class="app-version" aria-label="Versión de MapQuiz">v2.0.0</div>
       </div>
     </main>
 
     <aside class="menu-right-col">
       <button id="acc-right-btn" class="mobile-accordion-trigger" aria-expanded="false">
-        <span data-i18n="menu_right_title">🌍 País del Día · Top 3 · Stats</span><span class="acc-chevron">▼</span>
+        <span data-i18n="menu_right_title">🌍 País del Día · Estadísticas</span><span class="acc-chevron">▼</span>
       </button>
       <div id="acc-right-body" class="mobile-accordion-body">
         <div id="panel-pais-dia" class="side-panel glass">
@@ -209,10 +174,6 @@
           <p id="curiosidad-texto" style="font-size:.88rem;color:var(--text-2);line-height:1.5;font-style:italic;"></p>
         </div>
         <div class="side-panel glass">
-          <h3 class="panel-header" data-i18n="top3">🏆 Top 3</h3>
-          <div id="mini-ranking-list" style="display:flex;flex-direction:column;gap:6px;"></div>
-        </div>
-        <div class="side-panel glass">
           <h3 class="panel-header" data-i18n="your_stats">📊 Tus Estadísticas</h3>
           <div class="quick-stats">
             <div class="qstat"><div id="qs-partidas" class="qstat-val">0</div><div class="qstat-lbl" data-i18n="stat_partidas">Partidas</div></div>
@@ -220,6 +181,8 @@
             <div class="qstat"><div id="qs-best" class="qstat-val">0</div><div class="qstat-lbl" data-i18n="stat_mejor">Mejor</div></div>
             <div class="qstat"><div id="qs-racha" class="qstat-val">0</div><div class="qstat-lbl" data-i18n="stat_racha">Racha</div></div>
           </div>
+          <h4 class="best-modes-title" data-i18n="best_by_mode">🏅 Mejor por modo</h4>
+          <div id="mejor-por-modo" class="best-modes"></div>
         </div>
       </div>
     </aside>
@@ -268,14 +231,7 @@
     <div class="stat-card"><div class="stat-val" id="res-stat-aciertos">0/10</div><div class="stat-lbl" data-i18n="stat_aciertos">Aciertos</div></div>
     <div class="stat-card"><div class="stat-val" id="res-stat-pct">0%</div><div class="stat-lbl" data-i18n="stat_precision">Precisión</div></div>
     <div class="stat-card"><div class="stat-val" id="res-stat-racha">0</div><div class="stat-lbl" data-i18n="stat_racha_max">Racha máxima 🔥</div></div>
-    <div class="stat-card"><div class="stat-val" id="res-stat-puntaje">0</div><div class="stat-lbl" data-i18n="stat_mejor_puntaje">Mejor puntaje</div></div>
-  </div>
-  <div class="save-score-form">
-    <h3 data-i18n="save_title">💾 Guardar en clasificación</h3>
-    <p style="font-size:.85rem;color:var(--text-2);" data-i18n="save_subtitle">¡Introduce tu nombre!</p>
-    <input id="input-nombre" type="text" maxlength="20" data-i18n-placeholder="name_placeholder" placeholder="Tu nombre aquí..." />
-    <button id="btn-guardar" class="btn btn-primary" data-i18n="save_btn_txt">Guardar puntaje</button>
-    <div id="msg-guardado" style="display:none;padding:10px;border-radius:var(--r-md);background:rgba(45,212,160,.1);color:var(--success);font-size:.88rem;text-align:center;"></div>
+    <div class="stat-card"><div class="stat-val" id="res-stat-puntaje">0</div><div class="stat-lbl" data-i18n="stat_mejor_puntaje">Mejor en este modo</div></div>
   </div>
   <div id="history-accordion" class="history-accordion">
     <button id="btn-toggle-history" class="accordion-trigger"><span data-i18n="review_answers">🔍 Revisar respuestas</span><span class="chevron">▼</span></button>
@@ -284,7 +240,6 @@
   <div class="menu-footer" style="margin-top:12px;">
     <button id="btn-jugar-de-nuevo" class="btn btn-primary" data-i18n="play_again_txt">🔄 Jugar de nuevo</button>
     <div class="menu-links">
-      <button id="btn-ranking-results" class="btn btn-ghost btn-sm" data-i18n="see_ranking_btn"> Clasificación</button>
       <button id="btn-cambiar-modo" class="btn btn-ghost btn-sm" data-i18n="back_menu_game">🏠 Menú principal</button>
     </div>
   </div>

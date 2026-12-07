@@ -7,11 +7,8 @@ let juegoActual = null;
 let modoSeleccionado = 'banderas';
 let regionSeleccionada = 'mundo';
 let formatoSeleccionado = 'clasico';
-let nombreJugador = '';
-let puntajeGuardado = false;
-
-// ── Versión de la aplicación (versionado semántico MAJOR.MINOR.PATCH) ──
-const APP_VERSION = '1.0.0';
+// ── Versión de la aplicación ──
+const APP_VERSION = '2.0.0';
 
 // ── Referencia a elementos DOM ─────────────────────────────
 const $ = id => document.getElementById(id);
@@ -165,42 +162,8 @@ function inicializarPanelesLaterales() {
     }
   } catch (e) { console.warn('[paneles] pais del dia:', e); }
 
-  // 3. Top 3
-  try {
-    const list = $('mini-ranking-list');
-    if (list) {
-      list.innerHTML = '<div style="color:var(--text-muted);font-size:.85rem;text-align:center;padding:8px 0;">' + t('loading') + '</div>';
-      obtenerRankingAsync().then(datos => {
-        const top3 = (datos || []).slice(0, 3);
-        if (!top3.length) {
-          list.innerHTML = '<div style="color:var(--text-muted);font-size:.9rem;text-align:center;padding:10px 0;">' + t('no_players') + '</div>';
-          return;
-        }
-        list.innerHTML = '';
-        top3.forEach((entry, i) => {
-          const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉';
-          const fila = document.createElement('div');
-          fila.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:var(--bg-2);padding:8px 12px;border-radius:var(--r-sm);';
-          const izq = document.createElement('div');
-          izq.style.cssText = 'display:flex;gap:8px;align-items:center;';
-          const medalla = document.createElement('span');
-          medalla.style.fontSize = '1.1rem';
-          medalla.textContent = medal;
-          const nombre = document.createElement('span');
-          nombre.style.cssText = 'font-weight:600;font-size:.95rem;';
-          nombre.textContent = entry.nombre;
-          izq.append(medalla, nombre);
-          const puntos = document.createElement('span');
-          puntos.style.cssText = 'font-family:var(--ff-head);font-weight:700;color:var(--accent);';
-          puntos.textContent = Number(entry.puntaje).toLocaleString('es-ES') + ' pts';
-          fila.append(izq, puntos);
-          list.appendChild(fila);
-        });
-      }).catch(() => {
-        list.innerHTML = '<div style="color:var(--text-muted);font-size:.9rem;text-align:center;padding:10px 0;">' + t('no_players') + '</div>';
-      });
-    }
-  } catch (e) { console.warn('[paneles] top3:', e); }
+  // 3. Mejor puntaje por modo
+  actualizarMejorPorModo();
 }
 
 function actualizarQuickStats() {
@@ -210,6 +173,42 @@ function actualizarQuickStats() {
   $('qs-aciertos').textContent = stats.totalAciertos;
   $('qs-best').textContent = stats.mejorPuntaje.toLocaleString(locale);
   $('qs-racha').textContent = stats.rachaMaxima;
+}
+
+function actualizarMejorPorModo() {
+  const container = $('mejor-por-modo');
+  if (!container) return;
+  const stats = obtenerEstadisticas();
+  const locale = currentLang === 'en' ? 'en-US' : 'es-ES';
+  const modos = [
+    { id: 'banderas', emoji: '🚩' },
+    { id: 'capitales', emoji: '🏛️' },
+    { id: 'poblacion', emoji: '👥' },
+    { id: 'banderas_inverso', emoji: '🔄' },
+    { id: 'idiomas_escritura', emoji: '✍️' },
+    { id: 'idiomas_audio', emoji: '🔊' },
+  ];
+  container.innerHTML = '';
+  const conMarca = modos.filter(m => (stats.mejorPorModo?.[m.id] || 0) > 0);
+  if (!conMarca.length) {
+    const vacio = document.createElement('div');
+    vacio.className = 'best-modes-empty';
+    vacio.textContent = t('no_best_yet');
+    container.appendChild(vacio);
+    return;
+  }
+  conMarca.forEach(m => {
+    const fila = document.createElement('div');
+    fila.className = 'best-mode-row';
+    const nombre = document.createElement('span');
+    nombre.className = 'best-mode-name';
+    nombre.textContent = `${m.emoji} ${tModo(m.id)}`;
+    const puntos = document.createElement('span');
+    puntos.className = 'best-mode-score';
+    puntos.textContent = stats.mejorPorModo[m.id].toLocaleString(locale);
+    fila.append(nombre, puntos);
+    container.appendChild(fila);
+  });
 }
 
 function actualizarProgresoRegiones() {
@@ -277,6 +276,7 @@ function actualizarWordleWidget() {
 
 function refrescarMenu() {
   actualizarQuickStats();
+  actualizarMejorPorModo();
   actualizarProgresoRegiones();
   actualizarWordleWidget();
   document.querySelectorAll('.region-pill').forEach(p => { p.classList.toggle('selected', p.dataset.region === regionSeleccionada); });
@@ -429,7 +429,6 @@ function iniciarJuego(modo, region) {
   detenerJuegoActual();
   _ultimoSubModoIdiomas = null;
   juegoActual = new MapQuizGame(modo, region, formatoSeleccionado);
-  puntajeGuardado = false;
   mostrarScreen('game');
   actualizarHUD();
   siguientePregunta();
@@ -661,9 +660,8 @@ function mostrarResultados() {
   juegoActual._resultadosMostrados = true;
   juegoActual.detenerTimer();
   const r = juegoActual.obtenerResumen();
-  puntajeGuardado = false;
   const statsPrevia = obtenerEstadisticas();
-  const mejorPuntajePrevio = statsPrevia.mejorPuntaje;
+  const mejorPrevioModo = statsPrevia.mejorPorModo?.[r.modo] || 0;
   actualizarEstadisticas(r);
   let emoji, titulo, sub;
   const pct = r.porcentaje;
@@ -683,8 +681,8 @@ function mostrarResultados() {
   $('res-stat-aciertos').textContent = `${r.aciertos}/${r.total}`;
   $('res-stat-pct').textContent = `${r.porcentaje}%`;
   $('res-stat-racha').textContent = r.racha;
-  $('res-stat-puntaje').textContent = Math.max(r.puntaje, mejorPuntajePrevio).toLocaleString(locale);
-  const esMejorPuntaje = r.puntaje > mejorPuntajePrevio && r.puntaje > 0;
+  $('res-stat-puntaje').textContent = Math.max(r.puntaje, mejorPrevioModo).toLocaleString(locale);
+  const esMejorPuntaje = r.puntaje > mejorPrevioModo && r.puntaje > 0;
   if (pct === 100 || esMejorPuntaje) {
     playVictorySound();
     if (typeof confetti === 'function') confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
@@ -714,18 +712,13 @@ function mostrarResultados() {
     li.innerHTML = `<div class="history-item-header"><span class="history-item-q">#${index + 1}. ${item.preguntaTexto}</span><span class="history-item-status">${statusText}</span></div><div class="history-item-a">${answersHTML}</div>`;
     historyList.appendChild(li);
   });
-  $('input-nombre').value = nombreJugador || '';
-  $('btn-guardar').disabled = false;
-  $('btn-guardar').textContent = t('save_btn_txt');
-  $('msg-guardado').style.display = 'none';
   mostrarScreen('results');
   animarNumero($('res-score-val'), 0, r.puntaje, 800);
 }
 
 function mostrarResultadosConResumen(r) {
-  puntajeGuardado = false;
   const statsPrevia = obtenerEstadisticas();
-  const mejorPuntajePrevio = statsPrevia.mejorPuntaje;
+  const mejorPrevioModo = statsPrevia.mejorPorModo?.[r.modo] || 0;
   actualizarEstadisticas(r);
   const pct = r.porcentaje;
   let emoji, titulo, sub;
@@ -743,8 +736,8 @@ function mostrarResultadosConResumen(r) {
   $('res-stat-aciertos').textContent = `${r.aciertos}/${r.total}`;
   $('res-stat-pct').textContent = `${r.porcentaje}%`;
   $('res-stat-racha').textContent = r.racha;
-  $('res-stat-puntaje').textContent = Math.max(r.puntaje, mejorPuntajePrevio).toLocaleString(locale);
-  if (pct === 100 || r.puntaje > mejorPuntajePrevio) {
+  $('res-stat-puntaje').textContent = Math.max(r.puntaje, mejorPrevioModo).toLocaleString(locale);
+  if (pct === 100 || r.puntaje > mejorPrevioModo) {
     playVictorySound();
     if (typeof confetti === 'function') confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
   } else if (pct < 40) {
@@ -766,10 +759,6 @@ function mostrarResultadosConResumen(r) {
     li.innerHTML = `<div class="history-item-header"><span class="history-item-q">#${i+1}. ${item.idioma}</span><span class="history-item-status">${item.correcto ? correctLabel : wrongLabel}</span></div>`;
     historyList.appendChild(li);
   });
-  $('input-nombre').value = nombreJugador || '';
-  $('btn-guardar').disabled = false;
-  $('btn-guardar').textContent = t('save_btn_txt');
-  $('msg-guardado').style.display = 'none';
   mostrarScreen('results');
   animarNumero($('res-score-val'), 0, r.puntaje, 800);
 }
@@ -787,24 +776,6 @@ function animarNumero(el, desde, hasta, duracion) {
   requestAnimationFrame(step);
 }
 
-$('btn-guardar').addEventListener('click', async () => {
-  const nombre = $('input-nombre').value.trim();
-  if (!nombre) { $('input-nombre').focus(); $('input-nombre').style.borderColor = 'var(--danger)'; setTimeout(() => $('input-nombre').style.borderColor = '', 1500); return; }
-  if (puntajeGuardado) return;
-  nombreJugador = nombre;
-  let r;
-  if (typeof idiomasJuego !== 'undefined' && idiomasJuego && juegoActual === null) r = idiomasJuego.obtenerResumen();
-  else r = juegoActual.obtenerResumen();
-  $('btn-guardar').disabled = true;
-  $('btn-guardar').textContent = t('saving');
-  const pos = await guardarPuntaje({ nombre, ...r });
-  puntajeGuardado = true;
-  const msgEl = $('msg-guardado');
-  msgEl.style.display = 'block';
-  if (pos && pos <= 10) msgEl.innerHTML = t('saved_pos').replace('{pos}', `<strong>#${pos}</strong>`);
-  else msgEl.innerHTML = t('saved_ok');
-});
-
 let _ultimoSubModoIdiomas = null;
 $('btn-jugar-de-nuevo').addEventListener('click', () => {
   if (_ultimoSubModoIdiomas) iniciarJuegoIdiomas(_ultimoSubModoIdiomas);
@@ -812,55 +783,6 @@ $('btn-jugar-de-nuevo').addEventListener('click', () => {
   else abrirMenu();
 });
 $('btn-cambiar-modo').addEventListener('click', () => { detenerJuegoActual(); mostrarScreen('menu'); inicializarMenu(); });
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  RANKING
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-let rankingModoActual = 'todos';
-let rankingPeticion = 0;
-function abrirRanking() { $('ranking-modal').classList.add('open'); renderizarRanking(rankingModoActual); }
-function cerrarRanking() { $('ranking-modal').classList.remove('open'); }
-function renderizarRanking(modo) {
-  rankingModoActual = modo;
-  const peticion = ++rankingPeticion;
-  document.querySelectorAll('.tab-btn').forEach(btn => { btn.classList.toggle('active', btn.dataset.tab === modo); });
-  const tbody = $('ranking-tbody');
-  const locale = currentLang === 'en' ? 'en-US' : 'es-ES';
-  tbody.innerHTML = `<tr><td colspan="5" class="ranking-empty">${t('rank_loading')}</td></tr>`;
-  obtenerRankingAsync().then(ranking => {
-    // Si el usuario cambió de pestaña mientras cargaba, ignoramos esta respuesta.
-    if (peticion !== rankingPeticion) return;
-    const datos = ranking.filter(e => e.modo === modo || modo === 'todos');
-    tbody.innerHTML = '';
-    if (!datos.length) { tbody.innerHTML = `<tr><td colspan="5" class="ranking-empty">${t('rank_empty')}</td></tr>`; return; }
-    datos.slice(0, 10).forEach((entry, i) => {
-      const posLabel = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i+1}`;
-      const modoInfo = { emoji: MODOS[entry.modo]?.emoji || '🗣️', label: tModo(entry.modo) };
-      const tr = document.createElement('tr');
-      const celdas = [
-        { clase: 'rank-pos ' + (i===0?'gold':i===1?'silver':i===2?'bronze':''), texto: posLabel },
-        { clase: 'rank-nombre', texto: entry.nombre },
-        { clase: 'rank-puntaje', texto: Number(entry.puntaje).toLocaleString(locale) },
-        { clase: 'rank-modo', texto: `${modoInfo.emoji} ${modoInfo.label}` },
-        { clase: '', texto: entry.fecha || '', estilo: 'font-size:.75rem;color:var(--text-muted)' },
-      ];
-      celdas.forEach(({ clase, texto, estilo }) => {
-        const td = document.createElement('td');
-        if (clase) td.className = clase;
-        if (estilo) td.style.cssText = estilo;
-        td.textContent = texto;
-        tr.appendChild(td);
-      });
-      tbody.appendChild(tr);
-    });
-  });
-}
-if ($('btn-ranking-menu')) $('btn-ranking-menu').addEventListener('click', abrirRanking);
-$('btn-ranking-results').addEventListener('click', abrirRanking);
-$('btn-close-ranking').addEventListener('click', cerrarRanking);
-$('ranking-modal').addEventListener('click', e => { if (e.target === $('ranking-modal')) cerrarRanking(); });
-document.querySelectorAll('.tab-btn').forEach(btn => { btn.addEventListener('click', () => renderizarRanking(btn.dataset.tab)); });
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  UTILIDADES UI
@@ -939,7 +861,7 @@ function renderizarAtlas() {
 
 const I18N = {
   es: {
-    nav: 'Navegación', atlas: 'Atlas de Geografía', ranking: 'Clasificación',
+    nav: 'Navegación', atlas: 'Atlas de Geografía',
     theme_label: 'Tema', theme: 'Apariencia',
     theme_dark: 'Oscuro', theme_light: 'Claro',
     theme_flags_light: 'Banderas (claro)', theme_flags_dark: 'Banderas (oscuro)',
@@ -963,16 +885,13 @@ const I18N = {
     play_today: '🎯 Jugar GeoWordle de hoy',
     played_won: '✅ ¡Adivinaste el país de hoy!', played_lost: '❌ Ya jugaste hoy',
     country_day: '☀️ País del Día', did_you_know: '💡 ¿Sabías que...?',
-    top3: '🏆 Top 3', no_players: 'Nadie ha jugado aún. ¡Sé el primero!',
     your_stats: '📊 Tus Estadísticas',
     stat_partidas: 'Partidas', stat_aciertos: 'Aciertos', stat_mejor: 'Mejor', stat_racha: 'Racha',
     streak_current: 'Racha actual', streak_max: 'Racha máxima 🔥',
     played: 'Jugados', won: 'Ganados',
-    stat_precision: 'Precisión', stat_racha_max: 'Racha máxima 🔥', stat_mejor_puntaje: 'Mejor puntaje',
-    save_title: '💾 Guardar en clasificación', save_subtitle: '¡Introduce tu nombre!',
-    name_placeholder: 'Tu nombre aquí...', save_btn_txt: 'Guardar puntaje',
+    stat_precision: 'Precisión', stat_racha_max: 'Racha máxima 🔥', stat_mejor_puntaje: 'Mejor en este modo',
+    best_by_mode: '🏅 Mejor por modo', no_best_yet: 'Aún no hay marcas. ¡Juega una partida!',
     play_again_txt: '🔄 Jugar de nuevo', back_menu_txt: '🏠 Volver al menú',
-    see_ranking: '🏆 Ver clasificación',
     atlas_title: 'Atlas Geográfico',
     atlas_subtitle: 'Explora banderas, capitales y poblaciones.',
     atlas_search: 'Buscar por país o capital...',
@@ -980,9 +899,6 @@ const I18N = {
     atlas_filter_sur: '🌎 América del Sur', atlas_filter_europa: '🌍 Europa',
     atlas_filter_asia: '🌏 Asia', atlas_filter_africa: '🌍 África',
     atlas_filter_oceania: '🌏 Oceanía', atlas_back: '← Volver',
-    ranking_title: '🏆 Clasificación Global', ranking_all: 'Todos',
-    ranking_empty: '¡Aún no hay registros! Sé el primero.',
-    ranking_loading: 'Cargando clasificación...',
     wordle_subtitle: 'Adivina el país del día', wordle_back: '🏠 Volver',
     wordle_stats_btn: '📊 Stats', wordle_attempts: '4 intentos restantes',
     wordle_attempt_1: '1 intento restante',
@@ -1007,7 +923,7 @@ const I18N = {
     wordle_no_vecinos: 'Ninguno (país insular)',
     wordle_timeout_safe: 'El país de hoy no tiene coordenadas registradas.',
     res_score_label: 'puntos totales', review_answers: '🔍 Revisar respuestas',
-    menu_right_title: '🌍 País del Día · Top 3 · Stats',
+    menu_right_title: '🌍 País del Día · Estadísticas',
     res_perfecto: '¡Perfecto!', res_perfecto_sub: '¡Lo has clavado todo! Eres un experto.',
     res_excelente: '¡Excelente!', res_excelente_sub: '¡Gran conocimiento geográfico!',
     res_bien: '¡Bien hecho!', res_bien_sub: '¡Eso estuvo bastante bien!',
@@ -1027,20 +943,14 @@ const I18N = {
     atlas_capital_lbl: 'Capital', atlas_pop_lbl: 'Población', atlas_region_lbl: 'Región',
     toast_pais_invalido: 'Escribe un país válido de la lista',
     toast_ya_intentado: 'Ya intentaste ese país',
-    rank_player: 'Jugador', rank_points: 'Puntos', rank_mode: 'Modo', rank_date: 'Fecha',
     dist_hint_title: '¿Qué significa la distancia?',
     dist_hint_body: 'Es la distancia en línea recta desde el centro del país que elegiste hasta el país correcto. Cuanto más pequeña, ¡más cerca estás!',
-    loading: '⏳ Cargando...', rank_loading: '⏳ Cargando clasificación...',
-    rank_empty: '🌍 ¡Aún no hay registros!<br>Sé el primero en guardar tu puntaje.',
     atlas_empty: '🔍 No se encontraron países que coincidan.',
-    saving: 'Guardando... ⏳',
-    saved_pos: '✅ ¡Guardado! Estás en el #{pos} del ranking global 🏆',
-    saved_ok: '✅ ¡Puntaje guardado con éxito!',
     correct_hist: '✓ Correcto', wrong_hist: '✗ Incorrecto',
-    back_menu_game: '🏠 Menú principal', see_ranking_btn: '🏆 Clasificación',
+    back_menu_game: '🏠 Menú principal',
   },
   en: {
-    nav: 'Navigation', atlas: 'Geography Atlas', ranking: 'Leaderboard',
+    nav: 'Navigation', atlas: 'Geography Atlas',
     theme_label: 'Theme', theme: 'Appearance',
     theme_dark: 'Dark', theme_light: 'Light',
     theme_flags_light: 'Flags (light)', theme_flags_dark: 'Flags (dark)',
@@ -1064,16 +974,13 @@ const I18N = {
     play_today: '🎯 Play today\'s GeoWordle',
     played_won: '✅ You guessed today\'s country!', played_lost: '❌ Already played today',
     country_day: '☀️ Country of the Day', did_you_know: '💡 Did you know...?',
-    top3: '🏆 Top 3', no_players: 'Nobody has played yet. Be the first!',
     your_stats: '📊 Your Quick Stats',
     stat_partidas: 'Games', stat_aciertos: 'Correct', stat_mejor: 'Best', stat_racha: 'Streak',
     streak_current: 'Current streak', streak_max: 'Best streak 🔥',
     played: 'Played', won: 'Won',
-    stat_precision: 'Accuracy', stat_racha_max: 'Best streak 🔥', stat_mejor_puntaje: 'Best score',
-    save_title: '💾 Save to leaderboard', save_subtitle: 'Enter your name!',
-    name_placeholder: 'Your name here...', save_btn_txt: 'Save score',
+    stat_precision: 'Accuracy', stat_racha_max: 'Best streak 🔥', stat_mejor_puntaje: 'Best in this mode',
+    best_by_mode: '🏅 Best by mode', no_best_yet: 'No records yet. Play a game!',
     play_again_txt: '🔄 Play again', back_menu_txt: '🏠 Back to menu',
-    see_ranking: '🏆 See leaderboard',
     atlas_title: 'Geography Atlas',
     atlas_subtitle: 'Explore flags, capitals and populations.',
     atlas_search: 'Search by country or capital...',
@@ -1081,9 +988,6 @@ const I18N = {
     atlas_filter_sur: '🌎 South America', atlas_filter_europa: '🌍 Europe',
     atlas_filter_asia: '🌏 Asia', atlas_filter_africa: '🌍 Africa',
     atlas_filter_oceania: '🌏 Oceania', atlas_back: '← Back',
-    ranking_title: '🏆 Global Leaderboard', ranking_all: 'All',
-    ranking_empty: 'No records yet! Be the first.',
-    ranking_loading: 'Loading leaderboard...',
     wordle_subtitle: 'Guess the country of the day', wordle_back: '🏠 Back',
     wordle_stats_btn: '📊 Stats', wordle_attempts: '4 attempts remaining',
     wordle_attempt_1: '1 attempt remaining',
@@ -1108,7 +1012,7 @@ const I18N = {
     wordle_no_vecinos: 'None (island country)',
     wordle_timeout_safe: 'Today\'s country has no registered coordinates.',
     res_score_label: 'total points', review_answers: '🔍 Review my answers',
-    menu_right_title: '🌍 Country of the Day · Top 3 · Stats',
+    menu_right_title: '🌍 Country of the Day · Stats',
     res_perfecto: 'Perfect!', res_perfecto_sub: 'You nailed every single one! Geography expert.',
     res_excelente: 'Excellent!', res_excelente_sub: 'Great geographic knowledge!',
     res_bien: 'Well done!', res_bien_sub: 'That was pretty good!',
@@ -1128,17 +1032,11 @@ const I18N = {
     atlas_capital_lbl: 'Capital', atlas_pop_lbl: 'Population', atlas_region_lbl: 'Region',
     toast_pais_invalido: 'Enter a valid country from the list',
     toast_ya_intentado: 'You already tried that country',
-    rank_player: 'Player', rank_points: 'Points', rank_mode: 'Mode', rank_date: 'Date',
     dist_hint_title: 'What does the distance mean?',
     dist_hint_body: 'It\'s the straight-line distance from the center of the country you chose to the correct country. The smaller, the closer you are!',
-    loading: '⏳ Loading...', rank_loading: '⏳ Loading leaderboard...',
-    rank_empty: '🌍 No records yet!<br>Be the first to save your score.',
     atlas_empty: '🔍 No countries matched your search.',
-    saving: 'Saving... ⏳',
-    saved_pos: '✅ Saved! You\'re #{pos} on the global leaderboard 🏆',
-    saved_ok: '✅ Score saved successfully!',
     correct_hist: '✓ Correct', wrong_hist: '✗ Incorrect',
-    back_menu_game: '🏠 Main menu', see_ranking_btn: '🏆 Leaderboard',
+    back_menu_game: '🏠 Main menu',
   }
 };
 
@@ -1225,7 +1123,6 @@ function aplicarIdioma() {
   document.querySelectorAll('.formato-pill[data-formato="clasico"]').forEach(p => p.textContent = t('fmt_clasico'));
   document.querySelectorAll('.formato-pill[data-formato="supervivencia"]').forEach(p => p.textContent = t('fmt_supervivencia'));
   document.querySelectorAll('.formato-pill[data-formato="contrareloj"]').forEach(p => p.textContent = t('fmt_contrareloj'));
-  const inp = $('input-nombre'); if (inp) inp.placeholder = t('name_placeholder');
   const atlasSearch = $('atlas-search'); if (atlasSearch) atlasSearch.placeholder = t('atlas_search');
   const wordleInput = $('wordle-input'); if (wordleInput) wordleInput.placeholder = t('wordle_input_ph');
   const btnAdiv = $('btn-wordle-adivinar'); if (btnAdiv) btnAdiv.textContent = t('wordle_guess_btn');
@@ -1244,8 +1141,6 @@ function aplicarIdioma() {
   }
   const idiomasModalTitulo = document.querySelector('.idiomas-modal-titulo'); if (idiomasModalTitulo) idiomasModalTitulo.textContent = t('idiomas_title');
   const idiomasModalSub = document.querySelector('.idiomas-modal-sub'); if (idiomasModalSub) idiomasModalSub.textContent = t('idiomas_sub');
-  const rankingTitulo = document.querySelector('#ranking-modal .modal-header h2'); if (rankingTitulo) rankingTitulo.textContent = t('ranking_title');
-  document.querySelectorAll('.tab-btn[data-tab="todos"]').forEach(el => { el.textContent = t('ranking_all'); });
   const proxLabel = document.querySelector('.wordle-proximo');
   if (proxLabel) {
     const countdown = $('wordle-countdown');
@@ -1263,8 +1158,6 @@ function aplicarIdioma() {
   }
   const btnCambiarModo = $('btn-cambiar-modo');
   if (btnCambiarModo) { const span = btnCambiarModo.querySelector('[data-i18n]') || btnCambiarModo; span.textContent = t('back_menu_game'); }
-  const btnRankingRes = $('btn-ranking-results');
-  if (btnRankingRes) { const span = btnRankingRes.querySelector('[data-i18n]') || btnRankingRes; span.textContent = t('see_ranking_btn'); }
   document.querySelectorAll('.lang-item').forEach(btn => { btn.classList.toggle('active', btn.dataset.lang === currentLang); });
   // Estos textos los genera el estado del Wordle, no una traducción fija.
   if (typeof actualizarWordleWidget === 'function') actualizarWordleWidget();
@@ -1324,7 +1217,6 @@ function inicializarOptionsMenu() {
   btnOpts.addEventListener('click', (e) => { e.stopPropagation(); dropdown.classList.toggle('open'); });
   document.addEventListener('click', (e) => { if (!e.target.closest('.options-menu-wrap')) dropdown.classList.remove('open'); });
   $('opt-atlas')?.addEventListener('click', () => { dropdown.classList.remove('open'); abrirAtlas(); });
-  $('opt-ranking')?.addEventListener('click', () => { dropdown.classList.remove('open'); abrirRanking(); });
   const themeToggle = $('opt-theme-toggle'); const themeSubmenu = $('theme-submenu');
   themeToggle?.addEventListener('click', () => {
     themeSubmenu.classList.toggle('open');
