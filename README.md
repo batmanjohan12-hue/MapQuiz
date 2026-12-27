@@ -2,7 +2,7 @@
 
 Juego de geografía mundial para el navegador. Pon a prueba cuánto sabes de países, banderas, capitales, población e idiomas, con partidas rápidas, un reto diario y estadísticas de tu progreso.
 
-**Versión actual:** `2.0.0`
+**Versión actual:** `2.0.1`
 
 ---
 
@@ -103,7 +103,7 @@ El tema elegido se guarda en el navegador.
 
 ## 🔢 Versión
 
-La versión actual es **`2.0.0`** y se muestra en el pie del menú principal.
+La versión actual es **`2.0.1`** y se muestra en el pie del menú principal.
 
 ### Historial
 

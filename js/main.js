@@ -8,7 +8,7 @@ let modoSeleccionado = 'banderas';
 let regionSeleccionada = 'mundo';
 let formatoSeleccionado = 'clasico';
 // ── Versión de la aplicación ──
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 
 // ── Referencia a elementos DOM ─────────────────────────────
 const $ = id => document.getElementById(id);
@@ -147,12 +147,10 @@ function inicializarPanelesLaterales() {
     curiosidadInterval = setInterval(rotarCuriosidad, 8000);
   } catch (e) { console.warn('[paneles] curiosidades:', e); }
 
-  // 2. País del Día
+  // 2. País del Día (distinto al país de GeoWordle)
   try {
-    const paises = PAISES.filter(p => p.region !== 'Global');
-    if (paises.length) {
-      const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
-      const pd = paises[dayOfYear % paises.length];
+    const pd = typeof getPaisDelDiaPanel === 'function' ? getPaisDelDiaPanel() : null;
+    if (pd) {
       const nombre  = (currentLang === 'en' && typeof TRADUCCIONES_PAISES !== 'undefined' && TRADUCCIONES_PAISES[pd.nombre]) ? TRADUCCIONES_PAISES[pd.nombre] : pd.nombre;
       const capital = (currentLang === 'en' && typeof TRADUCCIONES_CAPITALES !== 'undefined' && TRADUCCIONES_CAPITALES[pd.capital]) ? TRADUCCIONES_CAPITALES[pd.capital] : pd.capital;
       if ($('pd-bandera'))  $('pd-bandera').src = 'https://flagcdn.com/w160/' + pd.code + '.png';

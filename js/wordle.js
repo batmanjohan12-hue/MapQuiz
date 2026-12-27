@@ -25,6 +25,20 @@ function getPaisDelDia() {
   return paises[dayOfYear % paises.length];
 }
 
+// El panel "País del Día" muestra un país distinto al de GeoWordle para no
+// revelar la respuesta del reto diario. El desplazamiento de medio listado
+// también evita que sea el país del día siguiente.
+function getPaisDelDiaPanel() {
+  const paises = PAISES.filter(p => p.region !== 'Global');
+  if (!paises.length) return null;
+  if (paises.length === 1) return paises[0];
+  const paisWordle = getPaisDelDia();
+  const idx = paises.findIndex(p => p.id === paisWordle.id);
+  if (idx === -1) return paises[0];
+  const offset = Math.max(1, Math.floor(paises.length / 2));
+  return paises[(idx + offset) % paises.length];
+}
+
 let wordleEstado = { dia: '', intentosFallados: 0, intentosNombres: [], terminado: false, gano: false };
 
 function cargarEstadoDia() {
