@@ -500,7 +500,7 @@ function renderizarPreguntaIdioma(pregunta) {
     btn.className = 'opt-btn idioma-opt-btn';
     btn.dataset.valor = idioma.id;
     const nombre = nombreIdiomaUI(idioma);
-    btn.innerHTML = `<img class="idioma-bandera-img" src="https://flagcdn.com/w40/${idioma.flagCode}.png" alt="${nombre}"><span class="idioma-nombre-opt">${nombre}</span><span class="idioma-escritura-tag">${idioma.escritura}</span>`;
+    btn.innerHTML = `<img class="idioma-bandera-img" src="flags/w40/${idioma.flagCode}.png" alt="${nombre}"><span class="idioma-nombre-opt">${nombre}</span><span class="idioma-escritura-tag">${idioma.escritura}</span>`;
     btn.addEventListener('click', () => procesarRespuestaIdioma(idioma.id, btn));
     grid.appendChild(btn);
   });

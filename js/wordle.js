@@ -173,7 +173,7 @@ function renderHistorial() {
     const row = document.createElement('div');
     row.className = 'wordle-intento-row';
     row.innerHTML = `
-      <img src="https://flagcdn.com/w40/${pais.code}.png" class="wordle-intento-flag" alt="">
+      <img src="flags/w40/${pais.code}.png" class="wordle-intento-flag" alt="">
       <span class="wordle-intento-name">${getNombrePais(pais)}</span>
       <span class="wordle-intento-arrow">${dir}</span>
       <span class="wordle-intento-dist">${formatearDistancia(dist)}</span>
@@ -236,7 +236,7 @@ function mostrarResultadoWordle(gano, stats) {
   $('wordle-res-titulo').textContent = gano ? (typeof t==='function'?t('wordle_result_win'):'¡Lo adivinaste!') : (typeof t==='function'?t('wordle_result_lose_pre'):'Era ') + getNombrePais(pais);
   const intentos = wordleEstado.intentosFallados + (gano?1:0);
   $('wordle-res-sub').textContent = gano ? (typeof t==='function'?t('wordle_result_win_sub').replace('{n}',intentos).replace('{intento}',intentos===1?(typeof t==='function'?t('wordle_intento_sg'):'intento'):(typeof t==='function'?t('wordle_intento_pl'):'intentos')):`En ${intentos} intentos`) : (typeof t==='function'?t('wordle_result_lose_sub'):'Mañana habrá un nuevo país.');
-  $('wordle-res-bandera').src = `https://flagcdn.com/w160/${pais.code}.png`;
+  $('wordle-res-bandera').src = `flags/w160/${pais.code}.png`;
   $('wstat-jugados').textContent = stats.jugados;
   $('wstat-ganados').textContent = stats.jugados>0?Math.round(stats.ganados/stats.jugados*100)+'%':'0%';
   $('wstat-racha').textContent = stats.rachaActual;
@@ -276,7 +276,7 @@ function renderAutocomplete(query) {
   lista.innerHTML = '';
   matches.forEach(p => {
     const li = document.createElement('li'); li.dataset.nombre = p.nombre;
-    li.innerHTML = `<img src="https://flagcdn.com/w40/${p.code}.png" alt=""> ${typeof getNombrePais==='function'?getNombrePais(p):p.nombre}`;
+    li.innerHTML = `<img src="flags/w40/${p.code}.png" alt=""> ${typeof getNombrePais==='function'?getNombrePais(p):p.nombre}`;
     li.addEventListener('mousedown', e => { e.preventDefault(); $('wordle-input').value = typeof getNombrePais==='function'?getNombrePais(p):p.nombre; procesarIntento(); });
     lista.appendChild(li);
   });

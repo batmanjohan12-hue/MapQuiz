@@ -8,7 +8,7 @@ let modoSeleccionado = 'banderas';
 let regionSeleccionada = 'mundo';
 let formatoSeleccionado = 'clasico';
 // ── Versión de la aplicación ──
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.1.0';
 
 // ── Referencia a elementos DOM ─────────────────────────────
 const $ = id => document.getElementById(id);
@@ -71,10 +71,10 @@ let soundMuted = localStorage.getItem('mq_muted') === 'true';
 const sounds = {
   correct: new Audio('audio/sonido_de_acierto.mp3'),
   wrong: new Audio('audio/sonido_de_fallo.mp3'),
-  tick: new Audio('https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3'),
-  timeout: new Audio('https://assets.mixkit.co/active_storage/sfx/2018/2018-preview.mp3'),
-  victory: new Audio('https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3'),
-  defeat: new Audio('https://assets.mixkit.co/active_storage/sfx/3144/3144-preview.mp3')
+  tick: new Audio('audio/tick.mp3'),
+  timeout: new Audio('audio/timeout.mp3'),
+  victory: new Audio('audio/victory.mp3'),
+  defeat: new Audio('audio/defeat.mp3')
 };
 sounds.tick.volume = 1.0;
 sounds.correct.volume = 0.5;
@@ -153,7 +153,7 @@ function inicializarPanelesLaterales() {
     if (pd) {
       const nombre  = (currentLang === 'en' && typeof TRADUCCIONES_PAISES !== 'undefined' && TRADUCCIONES_PAISES[pd.nombre]) ? TRADUCCIONES_PAISES[pd.nombre] : pd.nombre;
       const capital = (currentLang === 'en' && typeof TRADUCCIONES_CAPITALES !== 'undefined' && TRADUCCIONES_CAPITALES[pd.capital]) ? TRADUCCIONES_CAPITALES[pd.capital] : pd.capital;
-      if ($('pd-bandera'))  $('pd-bandera').src = 'https://flagcdn.com/w160/' + pd.code + '.png';
+      if ($('pd-bandera'))  $('pd-bandera').src = 'flags/w160/' + pd.code + '.png';
       if ($('pd-nombre'))   $('pd-nombre').textContent = nombre;
       if ($('pd-capital'))  $('pd-capital').textContent = '🏙️ ' + capital;
       if ($('pd-poblacion')) $('pd-poblacion').textContent = '👥 ' + (pd.poblacion / 1000000).toFixed(1) + (currentLang === 'en' ? ' M inh.' : ' M hab.');
@@ -462,7 +462,7 @@ function renderizarPregunta(pregunta) {
   const texto = `<p class="q-text">${pregunta.texto}</p>`;
   let displayHTML = '';
   if (pregunta.tipo !== 'poblacion' && pregunta.tipo !== 'banderas_inverso' && pregunta.display) {
-    displayHTML = `<div class="q-display"><img src="https://flagcdn.com/w160/${pregunta.display}.png" alt="Bandera" class="flag-img-large" /></div>`;
+    displayHTML = `<div class="q-display"><img src="flags/w160/${pregunta.display}.png" alt="Bandera" class="flag-img-large" /></div>`;
   }
   card.innerHTML = badge + texto + displayHTML;
   area.appendChild(card);
@@ -478,7 +478,7 @@ function renderizarOpcionesBanderasInverso(pregunta, area) {
     const btn = document.createElement('button');
     btn.className = 'opt-btn';
     btn.style.padding = '8px';
-    btn.innerHTML = `<img src="https://flagcdn.com/w160/${opcion}.png" alt="Bandera" class="flag-img-opt" />`;
+    btn.innerHTML = `<img src="flags/w160/${opcion}.png" alt="Bandera" class="flag-img-opt" />`;
     btn.dataset.valor = opcion;
     btn.addEventListener('click', () => procesarRespuesta(opcion, btn));
     grid.appendChild(btn);
@@ -507,7 +507,7 @@ function renderizarOpcionesPoblacion(pregunta, area) {
     const btn = document.createElement('button');
     btn.className = 'pop-btn';
     const regionLabel = tRegion(pais.region);
-    btn.innerHTML = `<span class="pop-flag"><img src="https://flagcdn.com/w40/${pais.code}.png" alt="Bandera" class="flag-img-small" /></span><span>${getNombrePais(pais)}</span><span style="font-size:.75rem;color:var(--text-muted);font-weight:400">${regionLabel}</span>`;
+    btn.innerHTML = `<span class="pop-flag"><img src="flags/w40/${pais.code}.png" alt="Bandera" class="flag-img-small" /></span><span>${getNombrePais(pais)}</span><span style="font-size:.75rem;color:var(--text-muted);font-weight:400">${regionLabel}</span>`;
     btn.dataset.valor = getNombrePais(pais);
     btn.addEventListener('click', () => procesarRespuesta(getNombrePais(pais), btn));
     grid.appendChild(btn);
@@ -848,7 +848,7 @@ function renderizarAtlas() {
     const nombreMostrar = getNombrePais(p);
     const capitalMostrar = getNombreCapital(p);
     const locale = currentLang === 'en' ? 'en-US' : 'es-ES';
-    card.innerHTML = `<div class="atlas-card-flag" aria-hidden="true"><img src="https://flagcdn.com/w80/${p.code}.png" alt="${nombreMostrar}" class="flag-img-atlas" /></div><div class="atlas-card-details"><div class="atlas-card-name">${nombreMostrar}</div><div class="atlas-card-info">🏙️ ${t('atlas_capital_lbl')}: <span>${capitalMostrar}</span></div><div class="atlas-card-info">👥 ${t('atlas_pop_lbl')}: <span>${p.poblacion.toLocaleString(locale)}</span></div><div class="atlas-card-info"> ${t('atlas_region_lbl')}: <span>${tRegion(p.region)}</span></div></div>`;
+    card.innerHTML = `<div class="atlas-card-flag" aria-hidden="true"><img src="flags/w80/${p.code}.png" alt="${nombreMostrar}" class="flag-img-atlas" /></div><div class="atlas-card-details"><div class="atlas-card-name">${nombreMostrar}</div><div class="atlas-card-info">🏙️ ${t('atlas_capital_lbl')}: <span>${capitalMostrar}</span></div><div class="atlas-card-info">👥 ${t('atlas_pop_lbl')}: <span>${p.poblacion.toLocaleString(locale)}</span></div><div class="atlas-card-info"> ${t('atlas_region_lbl')}: <span>${tRegion(p.region)}</span></div></div>`;
     grid.appendChild(card);
   });
 }
@@ -1197,7 +1197,7 @@ function iniciarFondoBanderas(container, theme = 'flags-light') {
     const doubled = [...rowCodes, ...rowCodes];
     doubled.forEach(code => {
       const img = document.createElement('img');
-      img.src = `https://flagcdn.com/w40/${code}.png`;
+      img.src = `flags/w40/${code}.png`;
       img.alt = ''; img.width = 54; img.height = 36; img.loading = 'lazy'; img.draggable = false;
       row.appendChild(img);
     });
@@ -1284,5 +1284,14 @@ document.addEventListener('DOMContentLoaded', () => {
   if (cardIdiomas && typeof abrirIdiomasModal === 'function') {
     cardIdiomas.addEventListener('click', abrirIdiomasModal);
     cardIdiomas.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') abrirIdiomasModal(); });
+  }
+
+  // PWA: service worker para funcionar sin conexión.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(err => {
+        console.warn('[PWA] No se pudo registrar el service worker:', err);
+      });
+    });
   }
 });

@@ -2,7 +2,7 @@
 
 Juego de geografía mundial para el navegador. Pon a prueba cuánto sabes de países, banderas, capitales, población e idiomas, con partidas rápidas, un reto diario y estadísticas de tu progreso.
 
-**Versión actual:** `2.0.1`
+**Versión actual:** `2.1.0`
 
 ---
 
@@ -19,6 +19,8 @@ Juego de geografía mundial para el navegador. Pon a prueba cuánto sabes de pa�
 - **Interfaz en español e inglés.**
 - **4 temas:** oscuro, claro, banderas claro y banderas oscuro.
 - **Diseño responsive**, accesible con teclado y lectores de pantalla.
+- **Instalable y sin conexión (PWA):** se puede instalar como app y funciona aunque no haya internet.
+- **Recursos locales:** banderas, fuentes y sonidos propios, sin depender de CDN externos.
 
 ---
 
@@ -103,7 +105,7 @@ El tema elegido se guarda en el navegador.
 
 ## 🔢 Versión
 
-La versión actual es **`2.0.1`** y se muestra en el pie del menú principal.
+La versión actual es **`2.1.0`** y se muestra en el pie del menú principal.
 
 ### Historial
 
@@ -131,9 +133,9 @@ Primera versión publicada. Incluye:
 
 ## 🙏 Créditos
 
-- Banderas: [flagcdn.com](https://flagcdn.com).
-- Tipografías: [Google Fonts](https://fonts.google.com) (Outfit e Inter).
-- Algunos efectos de sonido: [Mixkit](https://mixkit.co).
+- Banderas: [flagcdn.com](https://flagcdn.com) (copias locales).
+- Tipografías: [Google Fonts](https://fonts.google.com) (Outfit e Inter, copias locales).
+- Algunos efectos de sonido: [Mixkit](https://mixkit.co) (copias locales).
 - Voces del modo audio: Web Speech API del navegador.
 
 ---
