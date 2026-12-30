@@ -2,7 +2,7 @@
 
 Juego de geografía mundial para el navegador. Pon a prueba cuánto sabes de países, banderas, capitales, población e idiomas, con partidas rápidas, un reto diario y estadísticas de tu progreso.
 
-**Versión actual:** `2.1.0`
+**Versión actual:** `2.2.0`
 
 ---
 
@@ -14,7 +14,7 @@ Juego de geografía mundial para el navegador. Pon a prueba cuánto sabes de pa�
 - **Filtro por región:** Mundo, América del Norte, América del Sur, Europa, Asia, África y Oceanía.
 - **GeoWordle del Día:** adivina el país con pistas de continente, población, capital y vecinos.
 - **Modo Idiomas:** reconoce idiomas por escritura o por audio.
-- **Atlas de geografía** con búsqueda y filtro por región.
+- **Atlas de geografía** con búsqueda, filtro por región, globo terráqueo interactivo para explorar y tocar cualquier país, y vista de cada país con su bandera sobre el territorio y su superficie y densidad dentro del globo.
 - **Estadísticas y mejores puntajes** guardados en tu navegador.
 - **Interfaz en español e inglés.**
 - **4 temas:** oscuro, claro, banderas claro y banderas oscuro.
@@ -68,6 +68,12 @@ El progreso se guarda en el navegador y se reinicia a medianoche local.
 
 ---
 
+## 🗺️ Atlas de geografía
+
+Explora los 134 países con búsqueda y filtro por región. Puedes abrir directamente el **globo interactivo** desde la opción «Abrir globo interactivo» del Atlas y tocar cualquier país del globo para seleccionarlo, o tocar un país de la lista para abrir el globo centrado en él. El globo se puede arrastrar para girar y se recentra con doble clic o con el botón correspondiente. Sobre el país destaca su bandera y, dentro del propio globo, se muestran su superficie y su densidad de población.
+
+---
+
 ## 📊 Estadísticas y mejores puntajes
 
 - **Estadísticas locales:** partidas, aciertos, preguntas, mejor puntaje, racha máxima y progreso por modo y región.
@@ -105,9 +111,20 @@ El tema elegido se guarda en el navegador.
 
 ## 🔢 Versión
 
-La versión actual es **`2.1.0`** y se muestra en el pie del menú principal.
+La versión actual es **`2.2.0`** y se muestra en el pie del menú principal.
 
 ### Historial
+
+#### 2.2.0 — 2026-12-30
+
+- El Atlas incluye una opción para abrir directamente el globo terráqueo 3D interactivo y tocar cualquier país.
+- Las tarjetas del Atlas abren una vista limpia de cada país con globo terráqueo 3D interactivo.
+- La bandera flota sobre el país señalado y el globo muestra dentro su superficie y densidad de población.
+
+#### 2.1.0 — 2026-12-30
+
+- Se añade soporte PWA y funcionamiento sin conexión.
+- Banderas, fuentes y sonidos pasan a ser recursos locales, sin CDN externos.
 
 #### 2.0.0 — 2026-12-07
 
@@ -137,6 +154,8 @@ Primera versión publicada. Incluye:
 - Tipografías: [Google Fonts](https://fonts.google.com) (Outfit e Inter, copias locales).
 - Algunos efectos de sonido: [Mixkit](https://mixkit.co) (copias locales).
 - Voces del modo audio: Web Speech API del navegador.
+- Datos ampliados de países (superficie): [mledoze/countries](https://github.com/mledoze/countries).
+- Geometría del globo: [Natural Earth](https://www.naturalearthdata.com/) (dominio público, simplificada localmente).
 
 ---
 

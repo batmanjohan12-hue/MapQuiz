@@ -1,7 +1,7 @@
 // ============================================================
 //  MAP QUIZ — Service Worker (PWA offline)
 // ============================================================
-const CACHE_VERSION = '2.1.0';
+const CACHE_VERSION = '2.2.0';
 const CACHE_NAME = 'mapquiz-v' + CACHE_VERSION;
 
 const APP_SHELL = [
@@ -12,9 +12,12 @@ const APP_SHELL = [
   './css/style.css',
   './js/confetti.js',
   './js/data.js',
+  './js/datos-paises.js',
   './js/game.js',
+  './js/globo.js',
   './js/idiomas.js',
   './js/main.js',
+  './js/mundo-geo.js',
   './js/storage.js',
   './js/wordle.js',
   './audio/defeat.mp3',

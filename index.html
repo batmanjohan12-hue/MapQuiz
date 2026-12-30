@@ -36,6 +36,19 @@
   </div>
 </div>
 
+<!-- ═══ MODAL FICHA DE PAÍS (ATLAS) ═══ -->
+<div id="atlas-pais-modal" class="modal-overlay atlas-pais-overlay" role="dialog" aria-modal="true" aria-labelledby="atlas-pais-nombre" aria-hidden="true">
+  <div class="modal atlas-pais-modal">
+    <button class="modal-close" id="btn-cerrar-atlas-pais" aria-label="Cerrar">✕</button>
+    <h2 id="atlas-pais-nombre" class="atlas-pais-nombre"></h2>
+    <canvas id="atlas-globe-canvas" class="atlas-pais-globe" role="img" aria-label=""></canvas>
+    <div class="atlas-pais-globe-tools">
+      <span id="atlas-pais-globo-hint" class="atlas-pais-globe-hint"></span>
+      <button type="button" id="btn-globe-centrar" class="atlas-pais-recenter"></button>
+    </div>
+  </div>
+</div>
+
 <!-- ═══ PANTALLA MENÚ ═══ -->
 <section id="screen-menu" class="screen active">
   <div class="top-controls">
@@ -155,7 +168,7 @@
       </div>
       <div class="menu-footer">
         <button id="btn-wordle-menu" class="btn btn-primary wordle-menu-btn" data-i18n="wordle_btn">🌍 GeoWordle del Día</button>
-        <div id="app-version" class="app-version" aria-label="Versión de MapQuiz">v2.1.0</div>
+        <div id="app-version" class="app-version" aria-label="Versión de MapQuiz">v2.2.0</div>
       </div>
     </main>
 
@@ -301,7 +314,7 @@
       <h1 class="atlas-title" data-i18n="atlas_title">Atlas Geográfico</h1>
       <div class="atlas-header-spacer"></div>
     </div>
-    <p class="atlas-sub" data-i18n="atlas_subtitle">Explora banderas, capitales y poblaciones.</p>
+    <p class="atlas-sub" data-i18n="atlas_subtitle">Explora banderas, capitales y poblaciones en la lista o abre el globo interactivo y toca cualquier país.</p>
   </div>
   <div class="atlas-controls glass">
     <div class="search-input-wrap"><span class="search-icon">🔍</span><input id="atlas-search" type="text" data-i18n-placeholder="atlas_search" placeholder="Buscar por país o capital..." /></div>
@@ -314,11 +327,15 @@
       <option value="africa" data-i18n="atlas_filter_africa">🌍 África</option>
       <option value="oceania" data-i18n="atlas_filter_oceania">🌏 Oceanía</option>
     </select>
+    <button type="button" id="btn-atlas-globo" class="btn btn-primary atlas-globe-btn" data-i18n="atlas_globe_open">🌍 Abrir globo interactivo</button>
   </div>
   <div class="atlas-container"><div id="atlas-grid" class="atlas-grid"></div></div>
 </section>
 
 <script src="js/data.js"></script>
+<script src="js/datos-paises.js"></script>
+<script src="js/mundo-geo.js"></script>
+<script src="js/globo.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/game.js"></script>
 <script src="js/wordle.js"></script>

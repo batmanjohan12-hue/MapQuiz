@@ -8,7 +8,7 @@ let modoSeleccionado = 'banderas';
 let regionSeleccionada = 'mundo';
 let formatoSeleccionado = 'clasico';
 // ── Versión de la aplicación ──
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 
 // ── Referencia a elementos DOM ─────────────────────────────
 const $ = id => document.getElementById(id);
@@ -813,7 +813,130 @@ $('btn-salir-juego').addEventListener('click', () => { detenerJuegoActual(); mos
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 function abrirAtlas() { mostrarScreen('atlas'); renderizarAtlas(); }
-function cerrarAtlas() { mostrarScreen('menu'); inicializarMenu(); }
+function cerrarAtlas() { cerrarFichaPais(false); mostrarScreen('menu'); inicializarMenu(); }
+
+let atlasGlobo = null;
+let atlasPaisActual = null;
+let atlasUltimoFoco = null;
+let atlasModoGlobo = false;
+
+function crearGloboAtlas() {
+  if (!atlasGlobo && typeof GloboAtlas !== 'undefined') {
+    const canvas = $('atlas-globe-canvas');
+    if (canvas) {
+      atlasGlobo = GloboAtlas.crear(canvas, {
+        selectable: new Set(PAISES.map(p => p.code)),
+        onSelect: code => {
+          const pais = PAISES.find(p => p.code === code);
+          if (pais) mostrarFichaPais(pais);
+        }
+      });
+    }
+  }
+  return atlasGlobo;
+}
+
+function mostrarFichaPais(pais) {
+  const modal = $('atlas-pais-modal');
+  if (!modal || !pais) return;
+  atlasPaisActual = pais;
+
+  const datos = (typeof DATOS_PAISES !== 'undefined' && DATOS_PAISES[pais.code]) || {};
+  const locale = currentLang === 'en' ? 'en-US' : 'es-ES';
+  const nombre = getNombrePais(pais);
+
+  const superficie = datos.superficie || 0;
+  const densidad = superficie > 0 ? pais.poblacion / superficie : 0;
+  const areaValue = superficie ? `${superficie.toLocaleString(locale)} km²` : '—';
+  const densityValue = densidad
+    ? `${densidad.toLocaleString(locale, { maximumFractionDigits: 1 })} ${t('atlas_detail_density_unit')}`
+    : '—';
+  const info = {
+    name: nombre,
+    areaLabel: t('atlas_detail_area'),
+    areaValue,
+    densityLabel: t('atlas_detail_density'),
+    densityValue
+  };
+
+  $('atlas-pais-nombre').textContent = nombre;
+  $('atlas-pais-globo-hint').textContent = t(atlasModoGlobo ? 'atlas_globe_hint_selected' : 'atlas_detail_hint');
+  const btnCentrar = $('btn-globe-centrar');
+  if (btnCentrar) { btnCentrar.textContent = t('atlas_detail_recenter'); btnCentrar.hidden = false; }
+
+  const estabaAbierto = modal.classList.contains('open');
+  if (!estabaAbierto) {
+    atlasUltimoFoco = document.activeElement;
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+  const canvas = $('atlas-globe-canvas');
+  if (canvas) {
+    const coords = (typeof COORDENADAS !== 'undefined' && COORDENADAS[pais.nombre]) || [15, 0];
+    canvas.setAttribute('aria-label', `${t('atlas_detail_globe_aria')}: ${nombre}. ${info.areaLabel}: ${areaValue}. ${info.densityLabel}: ${densityValue}.`);
+    const globo = crearGloboAtlas();
+    if (globo) {
+      globo.start();
+      globo.setPais(pais.code, coords[0], coords[1], `flags/w160/${pais.code}.png`, info, false);
+    }
+  }
+  if (!estabaAbierto) {
+    const btnCerrar = $('btn-cerrar-atlas-pais');
+    if (btnCerrar) btnCerrar.focus();
+  }
+}
+
+function abrirFichaPais(code) {
+  const pais = PAISES.find(p => p.code === code);
+  if (!pais) return;
+  atlasModoGlobo = false;
+  mostrarFichaPais(pais);
+}
+
+function abrirGloboAtlas() {
+  const modal = $('atlas-pais-modal');
+  if (!modal) return;
+  atlasModoGlobo = true;
+  atlasPaisActual = null;
+  $('atlas-pais-nombre').textContent = t('atlas_globe_title');
+  $('atlas-pais-globo-hint').textContent = t('atlas_globe_hint');
+  const btnCentrar = $('btn-globe-centrar');
+  if (btnCentrar) btnCentrar.hidden = true;
+
+  const estabaAbierto = modal.classList.contains('open');
+  if (!estabaAbierto) {
+    atlasUltimoFoco = document.activeElement;
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+  const canvas = $('atlas-globe-canvas');
+  if (canvas) {
+    canvas.setAttribute('aria-label', t('atlas_globe_aria'));
+    const globo = crearGloboAtlas();
+    if (globo) {
+      globo.start();
+      globo.clearPais(true);
+    }
+  }
+  if (!estabaAbierto) {
+    const btnCerrar = $('btn-cerrar-atlas-pais');
+    if (btnCerrar) btnCerrar.focus();
+  }
+}
+
+function cerrarFichaPais(restaurarFoco = true) {
+  const modal = $('atlas-pais-modal');
+  if (!modal || !modal.classList.contains('open')) return;
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+  if (atlasGlobo) atlasGlobo.stop();
+  atlasPaisActual = null;
+  atlasModoGlobo = false;
+  if (restaurarFoco && atlasUltimoFoco && document.contains(atlasUltimoFoco)) {
+    try { atlasUltimoFoco.focus(); } catch (_) { /* noop */ }
+  }
+  atlasUltimoFoco = null;
+}
 
 function renderizarAtlas() {
   const query = $('atlas-search').value.toLowerCase().trim();
@@ -843,12 +966,15 @@ function renderizarAtlas() {
     return nombreA.localeCompare(nombreB);
   });
   ordenados.forEach(p => {
-    const card = document.createElement('div');
+    const card = document.createElement('button');
+    card.type = 'button';
     card.className = 'atlas-card glass';
+    card.dataset.code = p.code;
     const nombreMostrar = getNombrePais(p);
     const capitalMostrar = getNombreCapital(p);
     const locale = currentLang === 'en' ? 'en-US' : 'es-ES';
-    card.innerHTML = `<div class="atlas-card-flag" aria-hidden="true"><img src="flags/w80/${p.code}.png" alt="${nombreMostrar}" class="flag-img-atlas" /></div><div class="atlas-card-details"><div class="atlas-card-name">${nombreMostrar}</div><div class="atlas-card-info">🏙️ ${t('atlas_capital_lbl')}: <span>${capitalMostrar}</span></div><div class="atlas-card-info">👥 ${t('atlas_pop_lbl')}: <span>${p.poblacion.toLocaleString(locale)}</span></div><div class="atlas-card-info"> ${t('atlas_region_lbl')}: <span>${tRegion(p.region)}</span></div></div>`;
+    card.setAttribute('aria-label', `${t('atlas_open')}: ${nombreMostrar}`);
+    card.innerHTML = `<div class="atlas-card-flag" aria-hidden="true"><img src="flags/w80/${p.code}.png" alt="" class="flag-img-atlas" /></div><div class="atlas-card-details"><div class="atlas-card-name">${nombreMostrar}</div><div class="atlas-card-info">🏙️ ${t('atlas_capital_lbl')}: <span>${capitalMostrar}</span></div><div class="atlas-card-info">👥 ${t('atlas_pop_lbl')}: <span>${p.poblacion.toLocaleString(locale)}</span></div><div class="atlas-card-info"> ${t('atlas_region_lbl')}: <span>${tRegion(p.region)}</span></div></div><span class="atlas-card-chevron" aria-hidden="true">›</span>`;
     grid.appendChild(card);
   });
 }
@@ -891,7 +1017,12 @@ const I18N = {
     best_by_mode: '🏅 Mejor por modo', no_best_yet: 'Aún no hay marcas. ¡Juega una partida!',
     play_again_txt: '🔄 Jugar de nuevo', back_menu_txt: '🏠 Volver al menú',
     atlas_title: 'Atlas Geográfico',
-    atlas_subtitle: 'Explora banderas, capitales y poblaciones.',
+    atlas_subtitle: 'Explora banderas, capitales y poblaciones en la lista o abre el globo interactivo y toca cualquier país.',
+    atlas_globe_open: '🌍 Abrir globo interactivo',
+    atlas_globe_title: 'Globo terráqueo interactivo',
+    atlas_globe_hint: 'Toca un país del globo para ver sus datos',
+    atlas_globe_hint_selected: 'Toca otro país · arrastra para girar',
+    atlas_globe_aria: 'Globo terráqueo interactivo. Toca un país para ver su superficie y densidad.',
     atlas_search: 'Buscar por país o capital...',
     atlas_filter_all: 'Todas', atlas_filter_norte: '🌎 América del Norte',
     atlas_filter_sur: '🌎 América del Sur', atlas_filter_europa: '🌍 Europa',
@@ -939,6 +1070,14 @@ const I18N = {
     toast_stats: '🎮 {j} jugados · ✅ {pct}% ganados · 🔥 Racha: {r}',
     hud_lives_label: 'vidas', hud_questions_label: 'preguntas',
     atlas_capital_lbl: 'Capital', atlas_pop_lbl: 'Población', atlas_region_lbl: 'Región',
+    atlas_open: 'Ver país en el globo',
+    atlas_detail_close: 'Cerrar ficha',
+    atlas_detail_hint: 'Arrastra el globo · doble clic para centrar',
+    atlas_detail_recenter: '🎯 Centrar país',
+    atlas_detail_globe_aria: 'Globo terráqueo centrado en',
+    atlas_detail_area: 'Superficie',
+    atlas_detail_density: 'Densidad',
+    atlas_detail_density_unit: 'hab./km²',
     toast_pais_invalido: 'Escribe un país válido de la lista',
     toast_ya_intentado: 'Ya intentaste ese país',
     dist_hint_title: '¿Qué significa la distancia?',
@@ -980,7 +1119,12 @@ const I18N = {
     best_by_mode: '🏅 Best by mode', no_best_yet: 'No records yet. Play a game!',
     play_again_txt: '🔄 Play again', back_menu_txt: '🏠 Back to menu',
     atlas_title: 'Geography Atlas',
-    atlas_subtitle: 'Explore flags, capitals and populations.',
+    atlas_subtitle: 'Explore flags, capitals and populations in the list, or open the interactive globe and tap any country.',
+    atlas_globe_open: '🌍 Open interactive globe',
+    atlas_globe_title: 'Interactive world globe',
+    atlas_globe_hint: 'Tap a country on the globe to see its data',
+    atlas_globe_hint_selected: 'Tap another country · drag to rotate',
+    atlas_globe_aria: 'Interactive world globe. Tap a country to see its area and density.',
     atlas_search: 'Search by country or capital...',
     atlas_filter_all: 'All', atlas_filter_norte: '🌎 North America',
     atlas_filter_sur: '🌎 South America', atlas_filter_europa: '🌍 Europe',
@@ -1028,6 +1172,14 @@ const I18N = {
     toast_stats: '🎮 {j} played · ✅ {pct}% won · 🔥 Streak: {r}',
     hud_lives_label: 'lives', hud_questions_label: 'questions',
     atlas_capital_lbl: 'Capital', atlas_pop_lbl: 'Population', atlas_region_lbl: 'Region',
+    atlas_open: 'View country on the globe',
+    atlas_detail_close: 'Close details',
+    atlas_detail_hint: 'Drag the globe · double-click to center',
+    atlas_detail_recenter: '🎯 Center country',
+    atlas_detail_globe_aria: 'Globe centered on',
+    atlas_detail_area: 'Area',
+    atlas_detail_density: 'Density',
+    atlas_detail_density_unit: 'per km²',
     toast_pais_invalido: 'Enter a valid country from the list',
     toast_ya_intentado: 'You already tried that country',
     dist_hint_title: 'What does the distance mean?',
@@ -1122,6 +1274,7 @@ function aplicarIdioma() {
   document.querySelectorAll('.formato-pill[data-formato="supervivencia"]').forEach(p => p.textContent = t('fmt_supervivencia'));
   document.querySelectorAll('.formato-pill[data-formato="contrareloj"]').forEach(p => p.textContent = t('fmt_contrareloj'));
   const atlasSearch = $('atlas-search'); if (atlasSearch) atlasSearch.placeholder = t('atlas_search');
+  const btnCerrarAtlasPais = $('btn-cerrar-atlas-pais'); if (btnCerrarAtlasPais) btnCerrarAtlasPais.setAttribute('aria-label', t('atlas_detail_close'));
   const wordleInput = $('wordle-input'); if (wordleInput) wordleInput.placeholder = t('wordle_input_ph');
   const btnAdiv = $('btn-wordle-adivinar'); if (btnAdiv) btnAdiv.textContent = t('wordle_guess_btn');
   const wordleSub = document.querySelector('.wordle-subtitle'); if (wordleSub) wordleSub.textContent = t('wordle_subtitle');
@@ -1270,6 +1423,30 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-salir-atlas').addEventListener('click', cerrarAtlas);
   $('atlas-search').addEventListener('input', renderizarAtlas);
   $('atlas-filter-region').addEventListener('change', renderizarAtlas);
+  $('atlas-grid')?.addEventListener('click', e => {
+    const card = e.target.closest('.atlas-card');
+    if (card && card.dataset.code) abrirFichaPais(card.dataset.code);
+  });
+  $('btn-atlas-globo')?.addEventListener('click', abrirGloboAtlas);
+  $('btn-cerrar-atlas-pais')?.addEventListener('click', () => cerrarFichaPais());
+  $('atlas-pais-modal')?.addEventListener('click', e => {
+    if (e.target === $('atlas-pais-modal')) cerrarFichaPais();
+  });
+  $('btn-globe-centrar')?.addEventListener('click', () => { if (atlasGlobo) atlasGlobo.resetView(); });
+  document.addEventListener('keydown', e => {
+    const modalPais = $('atlas-pais-modal');
+    if (!modalPais || !modalPais.classList.contains('open')) return;
+    if (e.key === 'Escape') { cerrarFichaPais(); return; }
+    if (e.key === 'Tab') {
+      const focusables = Array.from(modalPais.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+        .filter(el => !el.hidden && !el.disabled && el.offsetParent !== null);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
   screens = { menu: $('screen-menu'), game: $('screen-game'), results: $('screen-results'), wordle: $('screen-wordle'), atlas: $('screen-atlas') };
   inicializarMenuListeners();
   inicializarAcordeonesMovil();
