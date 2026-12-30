@@ -102,25 +102,32 @@
 
   const DEFAULT_LAT = 15;
   const DEFAULT_LON = 0;
+  const MIN_ZOOM = 1;
+  const MAX_ZOOM = 2;
+  const ZOOM_STEP = 1.25;
 
   function crearGlobo(canvas, options) {
     const ctx = canvas.getContext('2d');
     const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const opts = options || {};
     let onSelect = typeof opts.onSelect === 'function' ? opts.onSelect : null;
+    let onZoomChange = typeof opts.onZoomChange === 'function' ? opts.onZoomChange : null;
     const selectable = opts.selectable instanceof Set ? opts.selectable : null;
 
     const state = {
       running: false,
       rafId: 0,
       cssSize: 0,
-      cx: 0, cy: 0, radius: 0,
+      cx: 0, cy: 0, radius: 0, viewRadius: 0,
+      zoom: 1,
       lon: DEFAULT_LON, lat: DEFAULT_LAT,
       markerLat: 0, markerLon: 0,
       selectedCode: null,
       hasView: false,
       anim: null,
       drag: null,
+      pointers: new Map(),
+      pinch: null,
       colors: {},
       observer: null,
       flagCode: null,
@@ -150,6 +157,28 @@
       state.fontHead = v('--ff-head', "'Outfit', 'Inter', system-ui, sans-serif");
     }
 
+    function notifyZoom() {
+      if (onZoomChange) {
+        onZoomChange(
+          state.zoom,
+          state.zoom <= MIN_ZOOM + 0.001,
+          state.zoom >= MAX_ZOOM - 0.001
+        );
+      }
+    }
+
+    function setZoom(value, notify) {
+      const next = clamp(value, MIN_ZOOM, MAX_ZOOM);
+      const changed = Math.abs(next - state.zoom) > 1e-6;
+      state.zoom = next;
+      if (state.viewRadius) state.radius = state.viewRadius * state.zoom;
+      if (changed || notify) {
+        if (notify !== false) notifyZoom();
+        if (!state.running) draw(performance.now());
+      }
+      return changed;
+    }
+
     function resize() {
       const rect = canvas.getBoundingClientRect();
       // clientWidth/Height ignoran la transformación de apertura del modal.
@@ -167,7 +196,8 @@
       state.cssSize = size;
       state.cx = size / 2;
       state.cy = size / 2;
-      state.radius = size * 0.43;
+      state.viewRadius = size * 0.43;
+      state.radius = state.viewRadius * state.zoom;
     }
 
     function getView() {
@@ -332,7 +362,7 @@
     function drawFlagPin(mx, my, base) {
       const img = state.flagImg;
       if (!img || !img.naturalWidth || !img.naturalHeight) return;
-      const R = state.radius;
+      const R = state.viewRadius || state.radius;
       const ratio = img.naturalWidth / img.naturalHeight;
       let fh = Math.max(18, R * 0.175);
       let fw = fh * ratio;
@@ -391,7 +421,9 @@
     function drawInfoHud() {
       const info = state.info;
       if (!info) return;
-      const R = state.radius;
+      // El texto mantiene su tamaño y posición; el oscurecido sigue al disco visible.
+      const R = state.viewRadius || state.radius;
+      const Rclip = state.radius;
       const cx = state.cx;
       const cy = state.cy;
       const ff = state.fontFamily;
@@ -399,16 +431,16 @@
 
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(0, R - 1), 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.max(0, Rclip - 1), 0, Math.PI * 2);
       ctx.clip();
 
       // Oscurecido inferior del propio globo para dar legibilidad al texto
-      const veil = ctx.createLinearGradient(0, cy + R * 0.05, 0, cy + R);
+      const veil = ctx.createLinearGradient(0, cy + Rclip * 0.05, 0, cy + Rclip);
       veil.addColorStop(0, 'rgba(2, 6, 23, 0)');
       veil.addColorStop(0.55, 'rgba(2, 6, 23, 0.42)');
       veil.addColorStop(1, 'rgba(2, 6, 23, 0.78)');
       ctx.fillStyle = veil;
-      ctx.fillRect(cx - R, cy, R * 2, R);
+      ctx.fillRect(cx - Rclip, cy, Rclip * 2, Rclip);
 
       const nameSize = clamp(R * 0.115, 14, 24);
       const lblSize = clamp(R * 0.048, 7.5, 10);
@@ -645,6 +677,8 @@
       state.info = null;
       state.flagCode = null;
       state.flagImg = null;
+      state.zoom = 1;
+      if (state.viewRadius) state.radius = state.viewRadius;
       const first = !state.hasView;
       state.hasView = true;
       if (instant || first) {
@@ -654,6 +688,7 @@
       } else {
         animateTo(DEFAULT_LON, DEFAULT_LAT, 650);
       }
+      notifyZoom();
       if (!state.running) { refreshColors(); resize(); draw(performance.now()); }
     }
 
@@ -674,20 +709,43 @@
       state.running = false;
       if (state.rafId) cancelAnimationFrame(state.rafId);
       state.rafId = 0;
+      state.pointers.clear();
+      state.pinch = null;
       endDrag();
     }
 
-    // ── Arrastre ───────────────────────────────────────────────
+    // ── Arrastre, zoom y gestos ────────────────────────────────
+    function pointerDistance() {
+      const pts = Array.from(state.pointers.values());
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+
     function onPointerDown(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       state.anim = null;
-      state.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lon: state.lon, lat: state.lat };
+      state.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* noop */ }
-      canvas.classList.add('dragging');
+      if (state.pointers.size === 1) {
+        state.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lon: state.lon, lat: state.lat };
+        canvas.classList.add('dragging');
+      } else if (state.pointers.size === 2) {
+        state.drag = null;
+        canvas.classList.remove('dragging');
+        state.pinch = { dist: Math.max(1, pointerDistance()), zoom: state.zoom };
+      }
       e.preventDefault();
     }
 
     function onPointerMove(e) {
+      if (!state.pointers.has(e.pointerId)) return;
+      state.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (state.pointers.size >= 2 && state.pinch) {
+        const dist = pointerDistance();
+        if (dist > 0) setZoom(state.pinch.zoom * (dist / state.pinch.dist));
+        e.preventDefault();
+        return;
+      }
       const d = state.drag;
       if (!d || d.id !== e.pointerId) return;
       const degPerPx = (180 / Math.PI) / Math.max(1, state.radius) * 1.15;
@@ -709,15 +767,43 @@
     }
 
     function onPointerUp(e) {
-      const d = state.drag;
-      if (!d || d.id !== e.pointerId) return;
+      const d = state.drag && state.drag.id === e.pointerId ? state.drag : null;
+      const wasPinch = !!state.pinch || state.pointers.size > 1;
+      state.pointers.delete(e.pointerId);
+      if (state.pinch) {
+        if (state.pointers.size < 2) state.pinch = null;
+        if (d) endDrag(e);
+        return;
+      }
+      if (!d) return;
       const dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
-      const isTap = dx * dx + dy * dy <= 25;
+      const isTap = !wasPinch && dx * dx + dy * dy <= 25;
       endDrag(e);
       if (!isTap || !onSelect) return;
       const code = pickCountry(e.clientX, e.clientY);
       if (code) onSelect(code);
+    }
+
+    function onPointerCancel(e) {
+      state.pointers.delete(e.pointerId);
+      if (state.pinch && state.pointers.size < 2) state.pinch = null;
+      endDrag();
+    }
+
+    function onLostPointerCapture(e) {
+      state.pointers.delete(e.pointerId);
+      if (state.pinch && state.pointers.size < 2) state.pinch = null;
+      if (state.drag && state.drag.id === e.pointerId) endDrag();
+    }
+
+    function onWheel(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 600 : 1);
+      const delta = clamp(e.deltaY * unit, -240, 240);
+      if (!delta) return;
+      setZoom(state.zoom * Math.exp(-delta * 0.0025));
     }
 
     function onDblClick() { resetView(); }
@@ -725,8 +811,9 @@
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
-    canvas.addEventListener('pointercancel', endDrag);
-    canvas.addEventListener('lostpointercapture', () => endDrag());
+    canvas.addEventListener('pointercancel', onPointerCancel);
+    canvas.addEventListener('lostpointercapture', onLostPointerCapture);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
     canvas.addEventListener('dblclick', onDblClick);
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -742,7 +829,16 @@
 
     return {
       setPais, clearPais, resetView, start, stop, resize, refreshColors, draw,
+      getZoom: () => state.zoom,
+      setZoom: value => setZoom(value),
+      zoomIn: () => setZoom(state.zoom * ZOOM_STEP),
+      zoomOut: () => setZoom(state.zoom / ZOOM_STEP),
+      resetZoom: () => setZoom(1),
       setOnSelect(fn) { onSelect = typeof fn === 'function' ? fn : null; },
+      setOnZoomChange(fn) {
+        onZoomChange = typeof fn === 'function' ? fn : null;
+        if (onZoomChange) notifyZoom();
+      },
       destroy() {
         stop();
         if (state.observer) state.observer.disconnect();
@@ -750,11 +846,13 @@
         canvas.removeEventListener('pointerdown', onPointerDown);
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerup', onPointerUp);
-        canvas.removeEventListener('pointercancel', endDrag);
+        canvas.removeEventListener('pointercancel', onPointerCancel);
+        canvas.removeEventListener('lostpointercapture', onLostPointerCapture);
+        canvas.removeEventListener('wheel', onWheel);
         canvas.removeEventListener('dblclick', onDblClick);
       }
     };
   }
 
-  window.GloboAtlas = { crear: crearGlobo };
+  window.GloboAtlas = { crear: crearGlobo, MIN_ZOOM, MAX_ZOOM };
 })();

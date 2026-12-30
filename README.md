@@ -2,7 +2,7 @@
 
 Juego de geografía mundial para el navegador. Pon a prueba cuánto sabes de países, banderas, capitales, población e idiomas, con partidas rápidas, un reto diario y estadísticas de tu progreso.
 
-**Versión actual:** `2.2.0`
+**Versión actual:** `2.2.1`
 
 ---
 
@@ -70,7 +70,7 @@ El progreso se guarda en el navegador y se reinicia a medianoche local.
 
 ## 🗺️ Atlas de geografía
 
-Explora los 134 países con búsqueda y filtro por región. Puedes abrir directamente el **globo interactivo** desde la opción «Abrir globo interactivo» del Atlas y tocar cualquier país del globo para seleccionarlo, o tocar un país de la lista para abrir el globo centrado en él. El globo se puede arrastrar para girar y se recentra con doble clic o con el botón correspondiente. Sobre el país destaca su bandera y, dentro del propio globo, se muestran su superficie y su densidad de población.
+Explora los 134 países con búsqueda y filtro por región. Puedes abrir directamente el **globo interactivo** desde la opción «Abrir globo interactivo» del Atlas y tocar cualquier país del globo para seleccionarlo, o tocar un país de la lista para abrir el globo centrado en él. El globo se puede arrastrar para girar, hacer zoom con la rueda del ratón, pellizcando en pantalla táctil o con los botones `+` y `−`, y se recentra con doble clic o con el botón correspondiente. Mientras la vista del globo está abierta, el desplazamiento de la página de fondo queda bloqueado. Sobre el país destaca su bandera y, dentro del propio globo, se muestran su superficie y su densidad de población.
 
 ---
 
@@ -111,9 +111,14 @@ El tema elegido se guarda en el navegador.
 
 ## 🔢 Versión
 
-La versión actual es **`2.2.0`** y se muestra en el pie del menú principal.
+La versión actual es **`2.2.1`** y se muestra en el pie del menú principal.
 
 ### Historial
+
+#### 2.2.1 — 2026-12-30
+
+- El globo del Atlas incorpora zoom con rueda, gesto de pellizco y botones `+` / `−`.
+- El fondo del Atlas queda bloqueado al desplazarse mientras el globo está abierto.
 
 #### 2.2.0 — 2026-12-30
 

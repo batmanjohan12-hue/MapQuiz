@@ -8,7 +8,7 @@ let modoSeleccionado = 'banderas';
 let regionSeleccionada = 'mundo';
 let formatoSeleccionado = 'clasico';
 // ── Versión de la aplicación ──
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.2.1';
 
 // ── Referencia a elementos DOM ─────────────────────────────
 const $ = id => document.getElementById(id);
@@ -820,6 +820,33 @@ let atlasPaisActual = null;
 let atlasUltimoFoco = null;
 let atlasModoGlobo = false;
 
+function bloquearScrollAtlas(bloqueado) {
+  document.documentElement.classList.toggle('atlas-modal-open', !!bloqueado);
+  document.body.classList.toggle('atlas-modal-open', !!bloqueado);
+}
+
+function actualizarBotonesZoom(zoom, enMin, enMax) {
+  const minZoom = (typeof GloboAtlas !== 'undefined' && GloboAtlas.MIN_ZOOM) || 1;
+  const maxZoom = (typeof GloboAtlas !== 'undefined' && GloboAtlas.MAX_ZOOM) || 2;
+  const z = typeof zoom === 'number' ? zoom : (atlasGlobo ? atlasGlobo.getZoom() : minZoom);
+  const btnIn = $('btn-globe-zoom-in');
+  const btnOut = $('btn-globe-zoom-out');
+  const group = document.querySelector('.atlas-pais-zoom');
+  if (group) group.setAttribute('aria-label', t('atlas_zoom_group'));
+  if (btnIn) {
+    const label = t('atlas_zoom_in');
+    btnIn.setAttribute('aria-label', label);
+    btnIn.title = label;
+    btnIn.disabled = typeof enMax === 'boolean' ? enMax : z >= maxZoom - 0.001;
+  }
+  if (btnOut) {
+    const label = t('atlas_zoom_out');
+    btnOut.setAttribute('aria-label', label);
+    btnOut.title = label;
+    btnOut.disabled = typeof enMin === 'boolean' ? enMin : z <= minZoom + 0.001;
+  }
+}
+
 function crearGloboAtlas() {
   if (!atlasGlobo && typeof GloboAtlas !== 'undefined') {
     const canvas = $('atlas-globe-canvas');
@@ -829,7 +856,8 @@ function crearGloboAtlas() {
         onSelect: code => {
           const pais = PAISES.find(p => p.code === code);
           if (pais) mostrarFichaPais(pais);
-        }
+        },
+        onZoomChange: (zoom, enMin, enMax) => actualizarBotonesZoom(zoom, enMin, enMax)
       });
     }
   }
@@ -863,12 +891,14 @@ function mostrarFichaPais(pais) {
   $('atlas-pais-globo-hint').textContent = t(atlasModoGlobo ? 'atlas_globe_hint_selected' : 'atlas_detail_hint');
   const btnCentrar = $('btn-globe-centrar');
   if (btnCentrar) { btnCentrar.textContent = t('atlas_detail_recenter'); btnCentrar.hidden = false; }
+  actualizarBotonesZoom();
 
   const estabaAbierto = modal.classList.contains('open');
   if (!estabaAbierto) {
     atlasUltimoFoco = document.activeElement;
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
+    bloquearScrollAtlas(true);
   }
   const canvas = $('atlas-globe-canvas');
   if (canvas) {
@@ -902,12 +932,14 @@ function abrirGloboAtlas() {
   $('atlas-pais-globo-hint').textContent = t('atlas_globe_hint');
   const btnCentrar = $('btn-globe-centrar');
   if (btnCentrar) btnCentrar.hidden = true;
+  actualizarBotonesZoom();
 
   const estabaAbierto = modal.classList.contains('open');
   if (!estabaAbierto) {
     atlasUltimoFoco = document.activeElement;
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
+    bloquearScrollAtlas(true);
   }
   const canvas = $('atlas-globe-canvas');
   if (canvas) {
@@ -929,7 +961,11 @@ function cerrarFichaPais(restaurarFoco = true) {
   if (!modal || !modal.classList.contains('open')) return;
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden', 'true');
-  if (atlasGlobo) atlasGlobo.stop();
+  bloquearScrollAtlas(false);
+  if (atlasGlobo) {
+    atlasGlobo.stop();
+    atlasGlobo.clearPais(true);
+  }
   atlasPaisActual = null;
   atlasModoGlobo = false;
   if (restaurarFoco && atlasUltimoFoco && document.contains(atlasUltimoFoco)) {
@@ -1020,9 +1056,12 @@ const I18N = {
     atlas_subtitle: 'Explora banderas, capitales y poblaciones en la lista o abre el globo interactivo y toca cualquier país.',
     atlas_globe_open: '🌍 Abrir globo interactivo',
     atlas_globe_title: 'Globo terráqueo interactivo',
-    atlas_globe_hint: 'Toca un país del globo para ver sus datos',
-    atlas_globe_hint_selected: 'Toca otro país · arrastra para girar',
-    atlas_globe_aria: 'Globo terráqueo interactivo. Toca un país para ver su superficie y densidad.',
+    atlas_globe_hint: 'Toca un país · rueda o pellizca para zoom',
+    atlas_globe_hint_selected: 'Toca otro país · arrastra para girar · rueda o pellizca para zoom',
+    atlas_globe_aria: 'Globo terráqueo interactivo. Toca un país para ver su superficie y densidad. Usa la rueda o pellizca para hacer zoom.',
+    atlas_zoom_in: 'Acercar',
+    atlas_zoom_out: 'Alejar',
+    atlas_zoom_group: 'Zoom del globo',
     atlas_search: 'Buscar por país o capital...',
     atlas_filter_all: 'Todas', atlas_filter_norte: '🌎 América del Norte',
     atlas_filter_sur: '🌎 América del Sur', atlas_filter_europa: '🌍 Europa',
@@ -1072,7 +1111,7 @@ const I18N = {
     atlas_capital_lbl: 'Capital', atlas_pop_lbl: 'Población', atlas_region_lbl: 'Región',
     atlas_open: 'Ver país en el globo',
     atlas_detail_close: 'Cerrar ficha',
-    atlas_detail_hint: 'Arrastra el globo · doble clic para centrar',
+    atlas_detail_hint: 'Arrastra para girar · rueda o pellizca para zoom · doble clic para centrar',
     atlas_detail_recenter: '🎯 Centrar país',
     atlas_detail_globe_aria: 'Globo terráqueo centrado en',
     atlas_detail_area: 'Superficie',
@@ -1122,9 +1161,12 @@ const I18N = {
     atlas_subtitle: 'Explore flags, capitals and populations in the list, or open the interactive globe and tap any country.',
     atlas_globe_open: '🌍 Open interactive globe',
     atlas_globe_title: 'Interactive world globe',
-    atlas_globe_hint: 'Tap a country on the globe to see its data',
-    atlas_globe_hint_selected: 'Tap another country · drag to rotate',
-    atlas_globe_aria: 'Interactive world globe. Tap a country to see its area and density.',
+    atlas_globe_hint: 'Tap a country · scroll or pinch to zoom',
+    atlas_globe_hint_selected: 'Tap another country · drag to rotate · scroll or pinch to zoom',
+    atlas_globe_aria: 'Interactive world globe. Tap a country to see its area and density. Use the scroll wheel or pinch to zoom.',
+    atlas_zoom_in: 'Zoom in',
+    atlas_zoom_out: 'Zoom out',
+    atlas_zoom_group: 'Globe zoom',
     atlas_search: 'Search by country or capital...',
     atlas_filter_all: 'All', atlas_filter_norte: '🌎 North America',
     atlas_filter_sur: '🌎 South America', atlas_filter_europa: '🌍 Europe',
@@ -1174,7 +1216,7 @@ const I18N = {
     atlas_capital_lbl: 'Capital', atlas_pop_lbl: 'Population', atlas_region_lbl: 'Region',
     atlas_open: 'View country on the globe',
     atlas_detail_close: 'Close details',
-    atlas_detail_hint: 'Drag the globe · double-click to center',
+    atlas_detail_hint: 'Drag to rotate · scroll or pinch to zoom · double-click to center',
     atlas_detail_recenter: '🎯 Center country',
     atlas_detail_globe_aria: 'Globe centered on',
     atlas_detail_area: 'Area',
@@ -1275,6 +1317,7 @@ function aplicarIdioma() {
   document.querySelectorAll('.formato-pill[data-formato="contrareloj"]').forEach(p => p.textContent = t('fmt_contrareloj'));
   const atlasSearch = $('atlas-search'); if (atlasSearch) atlasSearch.placeholder = t('atlas_search');
   const btnCerrarAtlasPais = $('btn-cerrar-atlas-pais'); if (btnCerrarAtlasPais) btnCerrarAtlasPais.setAttribute('aria-label', t('atlas_detail_close'));
+  actualizarBotonesZoom();
   const wordleInput = $('wordle-input'); if (wordleInput) wordleInput.placeholder = t('wordle_input_ph');
   const btnAdiv = $('btn-wordle-adivinar'); if (btnAdiv) btnAdiv.textContent = t('wordle_guess_btn');
   const wordleSub = document.querySelector('.wordle-subtitle'); if (wordleSub) wordleSub.textContent = t('wordle_subtitle');
@@ -1432,7 +1475,10 @@ document.addEventListener('DOMContentLoaded', () => {
   $('atlas-pais-modal')?.addEventListener('click', e => {
     if (e.target === $('atlas-pais-modal')) cerrarFichaPais();
   });
+  $('atlas-pais-modal')?.addEventListener('wheel', e => { e.preventDefault(); }, { passive: false });
   $('btn-globe-centrar')?.addEventListener('click', () => { if (atlasGlobo) atlasGlobo.resetView(); });
+  $('btn-globe-zoom-in')?.addEventListener('click', () => { if (atlasGlobo) atlasGlobo.zoomIn(); });
+  $('btn-globe-zoom-out')?.addEventListener('click', () => { if (atlasGlobo) atlasGlobo.zoomOut(); });
   document.addEventListener('keydown', e => {
     const modalPais = $('atlas-pais-modal');
     if (!modalPais || !modalPais.classList.contains('open')) return;

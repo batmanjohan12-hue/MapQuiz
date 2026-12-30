@@ -663,7 +663,7 @@ body::after {
 .atlas-select { width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); padding: 12px 16px; border-radius: var(--r-md); font-family: var(--ff-body); font-size: 0.95rem; outline: none; cursor: pointer; transition: var(--t-fast); }
 .atlas-select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
 .atlas-globe-btn { flex: 1 1 100%; width: 100%; }
-.atlas-container { width: 100%; max-width: 840px; max-height: 60vh; overflow-y: auto; padding-right: 4px; }
+.atlas-container { width: 100%; max-width: 840px; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
 .atlas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; padding-bottom: 20px; }
 .atlas-card {
   padding: 20px; border-radius: var(--r-lg); border: 1px solid var(--border);
@@ -686,10 +686,13 @@ body::after {
 .atlas-empty-msg { grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted); font-size: 1rem; }
 
 /* ── Ficha de país del Atlas ─────────────────────────────── */
+html.atlas-modal-open, body.atlas-modal-open { overflow: hidden; overscroll-behavior: none; }
 .atlas-pais-overlay {
   background: rgba(2, 6, 23, .82);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  overscroll-behavior: contain;
+  touch-action: none;
 }
 .atlas-pais-modal {
   position: relative;
@@ -738,6 +741,27 @@ body::after {
   margin-top: -4px;
 }
 .atlas-pais-globe-hint { font-size: .76rem; color: rgba(255, 255, 255, .62); }
+.atlas-pais-actions {
+  display: flex; align-items: center; justify-content: center;
+  flex-wrap: wrap; gap: 8px;
+}
+.atlas-pais-zoom {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px; border-radius: var(--r-full);
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18);
+}
+.atlas-pais-zoom-btn {
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  border: none; border-radius: 50%; background: transparent;
+  color: rgba(255, 255, 255, .92);
+  font-family: var(--ff-body); font-size: 1.1rem; font-weight: 700; line-height: 1;
+  cursor: pointer; transition: var(--t-fast);
+}
+.atlas-pais-zoom-btn:hover:not(:disabled), .atlas-pais-zoom-btn:focus-visible {
+  color: #fff; background: rgba(255, 255, 255, .18);
+}
+.atlas-pais-zoom-btn:disabled { opacity: .35; cursor: default; }
 .atlas-pais-recenter {
   background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18);
   color: rgba(255, 255, 255, .86);
@@ -749,6 +773,7 @@ body::after {
   color: #fff; border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .16);
 }
 .atlas-pais-recenter[hidden] { display: none; }
+.atlas-pais-zoom-btn:focus-visible,
 .atlas-pais-recenter:focus-visible,
 .atlas-pais-modal .modal-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 720px) {
@@ -756,6 +781,7 @@ body::after {
   .atlas-pais-modal .modal-close { top: -4px; right: -4px; width: 36px; height: 36px; }
   .atlas-pais-globe-tools { gap: 6px 10px; }
   .atlas-pais-globe-hint { font-size: .72rem; }
+  .atlas-pais-actions { gap: 6px; }
 }
 
 .region-progress-list { display: flex; flex-direction: column; gap: 10px; }

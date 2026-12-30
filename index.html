@@ -44,7 +44,13 @@
     <canvas id="atlas-globe-canvas" class="atlas-pais-globe" role="img" aria-label=""></canvas>
     <div class="atlas-pais-globe-tools">
       <span id="atlas-pais-globo-hint" class="atlas-pais-globe-hint"></span>
-      <button type="button" id="btn-globe-centrar" class="atlas-pais-recenter"></button>
+      <div class="atlas-pais-actions">
+        <div class="atlas-pais-zoom" role="group" aria-label="Zoom del globo">
+          <button type="button" id="btn-globe-zoom-out" class="atlas-pais-zoom-btn" aria-label="Alejar" title="Alejar">−</button>
+          <button type="button" id="btn-globe-zoom-in" class="atlas-pais-zoom-btn" aria-label="Acercar" title="Acercar">+</button>
+        </div>
+        <button type="button" id="btn-globe-centrar" class="atlas-pais-recenter"></button>
+      </div>
     </div>
   </div>
 </div>
@@ -168,7 +174,7 @@
       </div>
       <div class="menu-footer">
         <button id="btn-wordle-menu" class="btn btn-primary wordle-menu-btn" data-i18n="wordle_btn">🌍 GeoWordle del Día</button>
-        <div id="app-version" class="app-version" aria-label="Versión de MapQuiz">v2.2.0</div>
+        <div id="app-version" class="app-version" aria-label="Versión de MapQuiz">v2.2.1</div>
       </div>
     </main>
 

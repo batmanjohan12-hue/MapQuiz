@@ -1,7 +1,7 @@
 // ============================================================
 //  MAP QUIZ — Service Worker (PWA offline)
 // ============================================================
-const CACHE_VERSION = '2.2.0';
+const CACHE_VERSION = '2.2.1';
 const CACHE_NAME = 'mapquiz-v' + CACHE_VERSION;
 
 const APP_SHELL = [
